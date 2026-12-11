@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DEFAULT_NAME, DOMAIN
+from .const import DOMAIN
 from .coordinator import SeritRifiutiCoordinator
 
 
@@ -44,7 +44,7 @@ class RaccoltaRifiutiCalendar(
         self._attr_unique_id = f"{entry.entry_id}_calendario"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name=f"{DEFAULT_NAME} Zona {coordinator.zona}",
+            name=coordinator.device_name,
             manufacturer="Serit",
             model="Calendario raccolta rifiuti",
         )
@@ -58,7 +58,7 @@ class RaccoltaRifiutiCalendar(
             summary=summary,
             start=date,
             end=date + datetime.timedelta(days=1),
-            description=f"Raccolta rifiuti Mozzecane Zona {self.coordinator.zona}",
+            description=self.coordinator.device_name,
         )
 
     @property

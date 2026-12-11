@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -13,43 +14,29 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
+from .catalog import CALENDARI_URL, Calendario, parse_catalog
 from .const import (
+    CONF_CALENDARIO,
+    CONF_COMUNE,
     CONF_NOTIFY_ENABLED,
     CONF_NOTIFY_TARGETS,
     CONF_NOTIFY_TIME,
     CONF_NOTIFY_WHEN_EMPTY,
     CONF_PDF_URL,
     CONF_ZONA,
+    DEFAULT_CALENDARIO,
+    DEFAULT_COMUNE,
     DEFAULT_NOTIFY_TIME,
+    DEFAULT_ZONA,
     DOMAIN,
-    ZONA_A,
-    ZONA_B,
 )
-from .coordinator import SeritRifiutiCoordinator
-from .parser import parse_pdf, year_from_url
+from .parser import ZONA_UNICA, parse_pdf, year_from_url, zones_in
 
 _LOGGER = logging.getLogger(__name__)
 
-ZONA_OPTIONS = [
-    selector.SelectOptionDict(value=ZONA_A, label="Zona A (Mozzecane e Quistello)"),
-    selector.SelectOptionDict(
-        value=ZONA_B,
-        label="Zona B (San Zeno, Tormine, Grezzano, zona industriale)",
-    ),
-]
 
-
-def _zona_schema(zona: str = ZONA_A, pdf_url: str = "") -> vol.Schema:
-    return vol.Schema(
-        {
-            vol.Required(CONF_ZONA, default=zona): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=ZONA_OPTIONS)
-            ),
-            vol.Optional(CONF_PDF_URL, default=pdf_url): selector.TextSelector(
-                selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
-            ),
-        }
-    )
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 
 
 def _notify_schema(
@@ -84,57 +71,173 @@ def _notify_error(user_input: dict[str, Any]) -> str | None:
     return None
 
 
-async def _async_validate(
-    hass: HomeAssistant, zona: str, pdf_url: str
-) -> str | None:
-    """Scarica e parsa il PDF per verificare la configurazione.
+async def _async_fetch_catalog(hass: HomeAssistant) -> list[Calendario]:
+    session = async_get_clientsession(hass)
+    async with session.get(CALENDARI_URL) as response:
+        response.raise_for_status()
+        page_html = await response.text()
+    return parse_catalog(page_html)
 
-    Restituisce una chiave di errore o None se tutto ok.
-    """
-    coordinator = SeritRifiutiCoordinator(hass, zona, pdf_url or None)
+
+async def _async_download_zones(
+    hass: HomeAssistant, url: str
+) -> tuple[list[str] | None, str | None]:
+    """Scarica e parsa il PDF; restituisce (zone, chiave_errore)."""
     try:
-        url = pdf_url or await coordinator._async_discover_pdf_url()
         session = async_get_clientsession(hass)
         async with session.get(url) as response:
             response.raise_for_status()
             pdf_bytes = await response.read()
     except Exception:  # noqa: BLE001
         _LOGGER.exception("Download del PDF Serit fallito")
-        return "cannot_connect"
+        return None, "cannot_connect"
     try:
         year = year_from_url(url) or dt_util.now().year
-        await hass.async_add_executor_job(parse_pdf, pdf_bytes, year)
+        days = await hass.async_add_executor_job(parse_pdf, pdf_bytes, year)
     except Exception:  # noqa: BLE001
         _LOGGER.exception("Parsing del PDF Serit fallito")
-        return "invalid_pdf"
-    return None
+        return None, "invalid_pdf"
+    return zones_in(days), None
 
 
-class SeritRifiutiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Config flow: zona, poi notifica serale."""
+class _SeritFlowMixin:
+    """Passi condivisi tra config flow e options flow."""
+
+    hass: HomeAssistant
+    _data: dict[str, Any]
+    _catalog: list[Calendario] | None = None
+    _zones: list[str] = []
+    _defaults: dict[str, Any] = {}
+
+    async def _async_catalog(self) -> list[Calendario]:
+        if self._catalog is None:
+            self._catalog = await _async_fetch_catalog(self.hass)
+        return self._catalog
+
+    async def _step_calendario(
+        self, user_input: dict[str, Any] | None, step_id: str
+    ) -> FlowResult | None:
+        """Passo scelta calendario. None = vai al passo successivo."""
+        errors: dict[str, str] = {}
+        try:
+            catalog = await self._async_catalog()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Lettura catalogo calendari Serit fallita")
+            catalog = []
+            errors["base"] = "cannot_connect"
+        if user_input is not None and catalog:
+            label = user_input[CONF_CALENDARIO]
+            pdf_url = (user_input.get(CONF_PDF_URL) or "").strip()
+            chosen = next((c for c in catalog if c.label == label), None)
+            url = pdf_url or (chosen.url if chosen else "")
+            zones, error = await _async_download_zones(self.hass, url)
+            if error is None and zones:
+                self._zones = zones
+                self._data = {
+                    CONF_CALENDARIO: label,
+                    CONF_COMUNE: chosen.comune if chosen else label,
+                    CONF_PDF_URL: pdf_url,
+                }
+                return None
+            errors["base"] = error or "invalid_pdf"
+        options = [
+            selector.SelectOptionDict(value=c.label, label=c.label)
+            for c in catalog
+        ]
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_CALENDARIO,
+                    default=self._defaults.get(CONF_CALENDARIO, DEFAULT_CALENDARIO),
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=options, sort=False)
+                ),
+                vol.Optional(
+                    CONF_PDF_URL, default=self._defaults.get(CONF_PDF_URL, "")
+                ): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+                ),
+            }
+        )
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id=step_id, data_schema=schema, errors=errors
+        )
+
+    def _step_zona(
+        self, user_input: dict[str, Any] | None, step_id: str
+    ) -> FlowResult | None:
+        """Passo scelta zona (solo calendari combinati). None = avanti."""
+        if len(self._zones) <= 1:
+            self._data[CONF_ZONA] = self._zones[0] if self._zones else ZONA_UNICA
+            return None
+        if user_input is not None:
+            self._data[CONF_ZONA] = user_input[CONF_ZONA]
+            return None
+        options = [
+            selector.SelectOptionDict(value=z, label=f"Zona {z}")
+            for z in self._zones
+        ]
+        default = self._defaults.get(CONF_ZONA, self._zones[0])
+        if default not in self._zones:
+            default = self._zones[0]
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_ZONA, default=default): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=options)
+                )
+            }
+        )
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id=step_id, data_schema=schema, errors={}
+        )
+
+    def _notify_data(self, user_input: dict[str, Any]) -> dict[str, Any]:
+        return {
+            CONF_NOTIFY_ENABLED: user_input[CONF_NOTIFY_ENABLED],
+            CONF_NOTIFY_TIME: str(user_input[CONF_NOTIFY_TIME]),
+            CONF_NOTIFY_TARGETS: user_input.get(CONF_NOTIFY_TARGETS, []),
+            CONF_NOTIFY_WHEN_EMPTY: user_input[CONF_NOTIFY_WHEN_EMPTY],
+        }
+
+    def _title(self) -> str:
+        zona = self._data.get(CONF_ZONA, ZONA_UNICA)
+        if zona == ZONA_UNICA:
+            return f"Raccolta rifiuti {self._data[CONF_CALENDARIO]}"
+        return f"Raccolta rifiuti {self._data[CONF_COMUNE]} Zona {zona}"
+
+
+class SeritRifiutiConfigFlow(
+    _SeritFlowMixin, config_entries.ConfigFlow, domain=DOMAIN
+):
+    """Config flow: calendario, zona (se combinato), notifica serale."""
 
     VERSION = 1
 
     def __init__(self) -> None:
-        self._data: dict[str, Any] = {}
+        self._data = {}
+        self._catalog = None
+        self._zones = []
+        self._defaults = {}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            zona = user_input[CONF_ZONA]
-            pdf_url = (user_input.get(CONF_PDF_URL) or "").strip()
-            await self.async_set_unique_id(f"mozzecane_zona_{zona.lower()}")
-            self._abort_if_unique_id_configured()
-            error = await _async_validate(self.hass, zona, pdf_url)
-            if error is None:
-                self._data = {CONF_ZONA: zona, CONF_PDF_URL: pdf_url}
-                return await self.async_step_notify()
-            errors["base"] = error
-        return self.async_show_form(
-            step_id="user", data_schema=_zona_schema(), errors=errors
+        result = await self._step_calendario(user_input, "user")
+        if result is not None:
+            return result
+        return await self.async_step_zona()
+
+    async def async_step_zona(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        result = self._step_zona(user_input, "zona")
+        if result is not None:
+            return result
+        await self.async_set_unique_id(
+            _slug(f"{self._data[CONF_CALENDARIO]}_{self._data[CONF_ZONA]}")
         )
+        self._abort_if_unique_id_configured()
+        return await self.async_step_notify()
 
     async def async_step_notify(
         self, user_input: dict[str, Any] | None = None
@@ -143,22 +246,8 @@ class SeritRifiutiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             error = _notify_error(user_input)
             if error is None:
-                self._data.update(
-                    {
-                        CONF_NOTIFY_ENABLED: user_input[CONF_NOTIFY_ENABLED],
-                        CONF_NOTIFY_TIME: str(user_input[CONF_NOTIFY_TIME]),
-                        CONF_NOTIFY_TARGETS: user_input.get(
-                            CONF_NOTIFY_TARGETS, []
-                        ),
-                        CONF_NOTIFY_WHEN_EMPTY: user_input[
-                            CONF_NOTIFY_WHEN_EMPTY
-                        ],
-                    }
-                )
-                return self.async_create_entry(
-                    title=f"Raccolta rifiuti Mozzecane Zona {self._data[CONF_ZONA]}",
-                    data=self._data,
-                )
+                self._data.update(self._notify_data(user_input))
+                return self.async_create_entry(title=self._title(), data=self._data)
             errors["base"] = error
         return self.async_show_form(
             step_id="notify", data_schema=_notify_schema(), errors=errors
@@ -172,11 +261,19 @@ class SeritRifiutiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return SeritRifiutiOptionsFlow(config_entry)
 
 
-class SeritRifiutiOptionsFlow(config_entries.OptionsFlow):
-    """Options flow: zona, URL PDF e notifica serale."""
+class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
+    """Options flow: calendario, zona e notifica serale."""
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self._entry = config_entry
+        self._data = {}
+        self._catalog = None
+        self._zones = []
+        self._defaults = {
+            CONF_CALENDARIO: self._current(CONF_CALENDARIO, DEFAULT_CALENDARIO),
+            CONF_PDF_URL: self._current(CONF_PDF_URL, ""),
+            CONF_ZONA: self._current(CONF_ZONA, DEFAULT_ZONA),
+        }
 
     def _current(self, key: str, default: Any) -> Any:
         return self._entry.options.get(key, self._entry.data.get(key, default))
@@ -184,44 +281,36 @@ class SeritRifiutiOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
+        result = await self._step_calendario(user_input, "init")
+        if result is not None:
+            return result
+        return await self.async_step_zona()
+
+    async def async_step_zona(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        result = self._step_zona(user_input, "zona")
+        if result is not None:
+            return result
+        return await self.async_step_notify()
+
+    async def async_step_notify(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            zona = user_input[CONF_ZONA]
-            pdf_url = (user_input.get(CONF_PDF_URL) or "").strip()
-            error = _notify_error(user_input) or await _async_validate(
-                self.hass, zona, pdf_url
-            )
+            error = _notify_error(user_input)
             if error is None:
-                return self.async_create_entry(
-                    title="",
-                    data={
-                        CONF_ZONA: zona,
-                        CONF_PDF_URL: pdf_url,
-                        CONF_NOTIFY_ENABLED: user_input[CONF_NOTIFY_ENABLED],
-                        CONF_NOTIFY_TIME: str(user_input[CONF_NOTIFY_TIME]),
-                        CONF_NOTIFY_TARGETS: user_input.get(
-                            CONF_NOTIFY_TARGETS, []
-                        ),
-                        CONF_NOTIFY_WHEN_EMPTY: user_input[
-                            CONF_NOTIFY_WHEN_EMPTY
-                        ],
-                    },
-                )
+                self._data.update(self._notify_data(user_input))
+                return self.async_create_entry(title="", data=self._data)
             errors["base"] = error
-        schema = vol.Schema(
-            {
-                **_zona_schema(
-                    self._current(CONF_ZONA, ZONA_A),
-                    self._current(CONF_PDF_URL, ""),
-                ).schema,
-                **_notify_schema(
-                    self._current(CONF_NOTIFY_ENABLED, False),
-                    self._current(CONF_NOTIFY_TIME, DEFAULT_NOTIFY_TIME),
-                    self._current(CONF_NOTIFY_TARGETS, []),
-                    self._current(CONF_NOTIFY_WHEN_EMPTY, True),
-                ).schema,
-            }
-        )
         return self.async_show_form(
-            step_id="init", data_schema=schema, errors=errors
+            step_id="notify",
+            data_schema=_notify_schema(
+                self._current(CONF_NOTIFY_ENABLED, False),
+                self._current(CONF_NOTIFY_TIME, DEFAULT_NOTIFY_TIME),
+                self._current(CONF_NOTIFY_TARGETS, []),
+                self._current(CONF_NOTIFY_WHEN_EMPTY, True),
+            ),
+            errors=errors,
         )

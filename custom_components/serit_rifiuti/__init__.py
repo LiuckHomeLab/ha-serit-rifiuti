@@ -13,15 +13,19 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change
 
 from .const import (
+    CONF_CALENDARIO,
+    CONF_COMUNE,
     CONF_NOTIFY_ENABLED,
     CONF_NOTIFY_TARGETS,
     CONF_NOTIFY_TIME,
     CONF_NOTIFY_WHEN_EMPTY,
     CONF_PDF_URL,
     CONF_ZONA,
+    DEFAULT_CALENDARIO,
+    DEFAULT_COMUNE,
     DEFAULT_NOTIFY_TIME,
+    DEFAULT_ZONA,
     DOMAIN,
-    ZONA_A,
 )
 from .coordinator import SeritRifiutiCoordinator
 from .notification import async_send_notification
@@ -31,7 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.BUTTON]
 
 CARD_URL = "/serit_rifiuti/serit-rifiuti-card.js"
-CARD_VERSION = "1.2.2"
+CARD_VERSION = "1.3.0"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -59,9 +63,13 @@ def _entry_option(entry: ConfigEntry, key: str, default):
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Configura l'integrazione da una config entry."""
-    zona = _entry_option(entry, CONF_ZONA, ZONA_A)
+    calendario = _entry_option(entry, CONF_CALENDARIO, DEFAULT_CALENDARIO)
+    comune = _entry_option(entry, CONF_COMUNE, DEFAULT_COMUNE)
+    zona = _entry_option(entry, CONF_ZONA, DEFAULT_ZONA)
     pdf_url = _entry_option(entry, CONF_PDF_URL, None)
-    coordinator = SeritRifiutiCoordinator(hass, zona, pdf_url)
+    coordinator = SeritRifiutiCoordinator(
+        hass, calendario, comune, zona, pdf_url, entry.entry_id
+    )
     await coordinator.async_load_cache()
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator

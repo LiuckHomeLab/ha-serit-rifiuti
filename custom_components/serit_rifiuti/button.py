@@ -12,7 +12,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import (
     CONF_NOTIFY_TARGETS,
     CONF_NOTIFY_WHEN_EMPTY,
-    DEFAULT_NAME,
     DOMAIN,
 )
 from .coordinator import SeritRifiutiCoordinator
@@ -49,7 +48,7 @@ class InviaNotificaButton(
         self._attr_unique_id = f"{entry.entry_id}_invia_notifica"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name=f"{DEFAULT_NAME} Zona {coordinator.zona}",
+            name=coordinator.device_name,
             manufacturer="Serit",
             model="Calendario raccolta rifiuti",
         )

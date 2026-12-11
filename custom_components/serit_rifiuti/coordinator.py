@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import datetime
 import logging
-import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -13,8 +12,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .const import CALENDARI_URL, COMUNE_LINK_HINT, DOMAIN, TYPE_MAP
-from .parser import parse_pdf, year_from_url
+from .catalog import CALENDARI_URL, parse_catalog
+from .const import DOMAIN, TYPE_MAP
+from .parser import ZONA_UNICA, parse_pdf, year_from_url
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -25,13 +25,19 @@ STORAGE_VERSION = 1
 class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Scarica e parsa il calendario PDF, con cache su disco.
 
-    I dati sono un dict {data_iso: {"A": [tipi], "B": [tipi]}} che
-    accumula gli anni parsati: a cavallo d'anno, quando Serit pubblica
-    il nuovo PDF, i giorni residui dell'anno vecchio restano disponibili.
+    I dati sono un dict {data_iso: {zona: [tipi]}} che accumula gli
+    anni parsati: a cavallo d'anno, quando Serit pubblica il nuovo
+    PDF, i giorni residui dell'anno vecchio restano disponibili.
     """
 
     def __init__(
-        self, hass: HomeAssistant, zona: str, pdf_url: str | None
+        self,
+        hass: HomeAssistant,
+        calendario: str,
+        comune: str,
+        zona: str,
+        pdf_url: str | None,
+        store_key: str,
     ) -> None:
         super().__init__(
             hass,
@@ -39,11 +45,21 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             name=DOMAIN,
             update_interval=UPDATE_INTERVAL,
         )
+        self.calendario = calendario
+        self.comune = comune
         self.zona = zona
         self.pdf_url = pdf_url or None
         self.source_url: str | None = None
-        self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.cache")
+        self._store: Store = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.cache.{store_key}"
+        )
         self._cache: dict[str, Any] | None = None
+
+    @property
+    def device_name(self) -> str:
+        if self.zona == ZONA_UNICA:
+            return f"Raccolta rifiuti {self.comune}"
+        return f"Raccolta rifiuti {self.comune} Zona {self.zona}"
 
     async def async_load_cache(self) -> None:
         """Carica la cache da disco (se presente) prima del primo refresh."""
@@ -54,20 +70,20 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.data = stored
 
     async def _async_discover_pdf_url(self) -> str:
-        """Trova il link al PDF del comune sulla pagina calendari Serit."""
+        """Trova il link al PDF del calendario scelto sulla pagina Serit."""
         session = async_get_clientsession(self.hass)
         async with session.get(CALENDARI_URL) as response:
             response.raise_for_status()
-            html = await response.text()
-        hrefs = re.findall(r'href=["\']([^"\']+\.pdf)["\']', html, re.IGNORECASE)
-        candidates = [h for h in hrefs if COMUNE_LINK_HINT in h.lower()]
+            page_html = await response.text()
+        catalog = parse_catalog(page_html)
+        candidates = [c for c in catalog if c.label == self.calendario]
         if not candidates:
             raise UpdateFailed(
-                f"Nessun PDF per '{COMUNE_LINK_HINT}' trovato su {CALENDARI_URL}"
+                f"Calendario '{self.calendario}' non trovato su {CALENDARI_URL}"
             )
         # Se ci sono piu' anni, prendi il piu' recente.
-        candidates.sort(key=lambda h: year_from_url(h) or 0)
-        return candidates[-1]
+        candidates.sort(key=lambda c: year_from_url(c.url) or 0)
+        return candidates[-1].url
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -93,7 +109,7 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._cache:
             merged.update(self._cache.get("days", {}))
         merged.update(days)
-        # Tieni solo l'anno corrente e il prossimo.
+        # Tieni solo l'anno corrente e il precedente.
         current_year = dt_util.now().year
         merged = {
             day: value

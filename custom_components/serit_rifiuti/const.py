@@ -2,6 +2,8 @@
 
 DOMAIN = "serit_rifiuti"
 
+CONF_CALENDARIO = "calendario"
+CONF_COMUNE = "comune"
 CONF_ZONA = "zona"
 CONF_PDF_URL = "pdf_url"
 CONF_NOTIFY_ENABLED = "notify_enabled"
@@ -11,16 +13,15 @@ CONF_NOTIFY_WHEN_EMPTY = "notify_when_empty"
 
 DEFAULT_NOTIFY_TIME = "20:00:00"
 
-ZONA_A = "A"
-ZONA_B = "B"
-
 # Pagina Serit con l'elenco dei calendari annuali: da qui l'integrazione
 # ricava automaticamente il link al PDF dell'anno corrente.
 CALENDARI_URL = "https://www.serit.info/calendari/"
-# Testo da cercare nel link del PDF per individuare il comune.
-COMUNE_LINK_HINT = "mozzecane"
 
-DEFAULT_NAME = "Raccolta rifiuti Mozzecane"
+# Valori predefiniti per le config entry create prima della v1.3.0,
+# quando l'integrazione supportava solo Mozzecane.
+DEFAULT_CALENDARIO = "Mozzecane Zona A e B"
+DEFAULT_COMUNE = "Mozzecane"
+DEFAULT_ZONA = "A"
 
 # Mappa dai nomi stampati sul PDF ai nomi usati nelle entita'
 # (minuscoli, compatibili con le automazioni di notifica esistenti).
