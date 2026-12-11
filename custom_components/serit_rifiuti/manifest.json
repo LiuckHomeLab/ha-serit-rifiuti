@@ -1,0 +1,20 @@
+{
+  "codeowners": [
+    "@LiuckHomeLab"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/LiuckHomeLab/ha-serit-rifiuti",
+  "domain": "serit_rifiuti",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/LiuckHomeLab/ha-serit-rifiuti/issues",
+  "name": "Serit Rifiuti",
+  "requirements": [
+    "pdfplumber==0.11.11"
+  ],
+  "version": "1.2.0",
+  "after_dependencies": [
+    "frontend",
+    "http"
+  ]
+}
