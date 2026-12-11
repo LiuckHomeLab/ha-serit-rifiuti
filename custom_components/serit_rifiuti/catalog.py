@@ -66,7 +66,12 @@ def parse_catalog(page_html: str) -> list[Calendario]:
             label = f"{comune} – {detail}"
         else:
             label = comune
-        catalog.append(Calendario(label=label, comune=comune, url=url))
+        comune_pulito = re.sub(
+            r"\s+Zona\s+.*$", "", comune, flags=re.IGNORECASE
+        ).strip() or comune
+        catalog.append(
+            Calendario(label=label, comune=comune_pulito, url=url)
+        )
     # deduplica per URL mantenendo l'ordine, poi ordina per etichetta
     seen: dict[str, Calendario] = {}
     for item in catalog:

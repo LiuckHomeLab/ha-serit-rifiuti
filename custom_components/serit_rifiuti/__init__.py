@@ -35,7 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.BUTTON]
 
 CARD_URL = "/serit_rifiuti/serit-rifiuti-card.js"
-CARD_VERSION = "1.3.0"
+CARD_VERSION = "1.3.2"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 

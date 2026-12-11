@@ -57,7 +57,7 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def device_name(self) -> str:
-        if self.zona == ZONA_UNICA:
+        if self.zona == ZONA_UNICA or f"Zona {self.zona}" in self.comune:
             return f"Raccolta rifiuti {self.comune}"
         return f"Raccolta rifiuti {self.comune} Zona {self.zona}"
 
