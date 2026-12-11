@@ -14,9 +14,11 @@ le raccolte della tua zona — **inclusi spostamenti festivi e potenziamenti
 stagionali**, perché legge le date reali stampate sul calendario, non uno
 schema settimanale approssimato.
 
-> Comune verificato: **Mozzecane, Zona A e Zona B** (calendario 2026).
-> Gli altri comuni Serit usano lo stesso modello grafico: indicando
-> manualmente l'URL del loro PDF potrebbe funzionare, ma non è testato.
+> **Tutti i comuni serviti da Serit** sono supportati: l'elenco dei
+> calendari viene letto dal sito Serit in configurazione. Il parser e'
+> stato validato sui 76 calendari 2026: 75 letti correttamente.
+> Fa eccezione **Valeggio sul Mincio**, il cui PDF ha un layout diverso
+> e non e' al momento supportato.
 
 ## Entità create
 
@@ -24,7 +26,7 @@ schema settimanale approssimato.
 |---|---|
 | `sensor.rifiuti_oggi` | Numero di tipi raccolti oggi; attributo `rifiuti` con la lista (es. `["secco", "umido"]`) |
 | `sensor.rifiuti_domani` | Come sopra, per domani — pensato per la notifica serale "porta fuori" |
-| `sensor.prossima_raccolta_rifiuti` | Data della prossima raccolta, con attributi `rifiuti` e `giorni` |
+| `sensor.prossima_raccolta_rifiuti` | Data della prossima raccolta (da domani in poi), con attributi `rifiuti` e `giorni` |
 | `calendar.raccolta_rifiuti` | Un evento giornaliero per ogni giorno di raccolta |
 | `button.rifiuti_invia_notifica` | Invia subito la notifica per domani (prova) |
 
@@ -33,11 +35,16 @@ I tipi di rifiuto sono esposti in minuscolo: `secco`, `umido`, `carta`,
 
 ## Installazione
 
-### HACS (repository personalizzato)
+### Marketplace (repository personalizzato)
 
-1. In HACS → menu ⋮ → **Repository personalizzati** → aggiungi l'URL di
-   questo repository, categoria **Integrazione**.
+Su Home Assistant 2026.11 o successivo (HACS e' diventato Marketplace):
+
+1. Impostazioni → **Marketplace** → **Aggiungi da link** → inserisci
+   `LiuckHomeLab/ha-serit-rifiuti` e conferma (serve collegare GitHub).
 2. Installa **Serit Rifiuti** e riavvia Home Assistant.
+
+Su versioni precedenti, con HACS: menu ⋮ → **Repository personalizzati**
+→ aggiungi l'URL di questo repository, categoria **Integrazione**.
 
 ### Manuale
 
@@ -50,8 +57,11 @@ I tipi di rifiuto sono esposti in minuscolo: `secco`, `umido`, `carta`,
 Impostazioni → Dispositivi e servizi → **Aggiungi integrazione** →
 **Serit Rifiuti**:
 
-- **Zona di raccolta**: Zona A (Mozzecane e Quistello) o Zona B
-  (San Zeno, Tormine, Grezzano, zona industriale).
+- **Calendario**: scegli il tuo comune (e la zona, se il comune ha
+  calendari separati per zona) dall'elenco letto dal sito Serit.
+- **Zona**: se il calendario scelto contiene due zone in un unico PDF
+  (es. Mozzecane Zona A/B, San Bonifacio Zona Blu/Rossa), l'integrazione
+  ti chiede quale e' la tua.
 - **URL PDF calendario** (opzionale): lascia vuoto per la ricerca
   automatica del PDF dell'anno corrente sul sito Serit. Compilalo solo
   se vuoi forzare un PDF specifico.
@@ -76,8 +86,9 @@ Con il pulsante `button.rifiuti_invia_notifica` puoi provarla subito.
 ## Come funziona
 
 - Ogni 12 ore l'integrazione controlla la pagina calendari di Serit,
-  scarica il PDF più recente del comune e lo interpreta in base alla
-  posizione del testo (colonna Zona A / Zona B per ogni giorno).
+  scarica il PDF più recente del calendario scelto e lo interpreta in
+  base alla posizione del testo, rilevando automaticamente le colonne
+  zona stampate sul PDF (Zona A/B, Blu/Rossa, o zona unica).
 - Il risultato viene **validato** confrontando il nome del giorno
   stampato con il calendario reale: se Serit cambia il layout del PDF,
   l'integrazione segnala l'errore invece di mostrare date sbagliate.
@@ -127,8 +138,9 @@ automation:
 ## Limitazioni
 
 - Il parser è tarato sul layout del calendario Serit (2 pagine per mese,
-  colonne Zona A/B). Se il layout cambia, serve un aggiornamento
+  una o due colonne zona). Se il layout cambia, serve un aggiornamento
   dell'integrazione: la validazione interna lo rileva e lo segnala.
+- **Valeggio sul Mincio** usa un layout PDF diverso e non e' supportato.
 - La raccolta ingombranti su prenotazione non è inclusa.
-- Progetto non ufficiale, non affiliato a Serit o al Comune di Mozzecane.
+- Progetto non ufficiale, non affiliato a Serit o ai comuni serviti.
   In caso di dubbio fa fede il calendario cartaceo/PDF ufficiale.
