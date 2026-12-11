@@ -128,7 +128,10 @@ class ProssimaRaccoltaSensor(SeritRifiutiSensorBase):
 
     @property
     def _next(self) -> tuple[datetime.date, list[str]] | None:
-        return self.coordinator.next_collection(dt_util.now().date())
+        # Da domani in poi: la raccolta di oggi avviene al mattino,
+        # quindi "prossima" e' sempre la successiva a quella odierna.
+        tomorrow = dt_util.now().date() + datetime.timedelta(days=1)
+        return self.coordinator.next_collection(tomorrow)
 
     @property
     def native_value(self) -> datetime.date | None:
