@@ -6,6 +6,12 @@
 //   entity: sensor.rifiuti_domani            # opzionale
 //   entity_next: sensor.prossima_raccolta_rifiuti  # opzionale
 //   title: Raccolta differenziata            # opzionale
+//
+// Senza entity/entity_next la card usa i nomi predefiniti
+// (sensor.rifiuti_domani, sensor.prossima_raccolta_rifiuti) e, se non
+// esistono, cerca automaticamente i sensori dell'integrazione anche
+// con prefisso dispositivo (es. sensor.raccolta_rifiuti_..._rifiuti_domani),
+// come accade nelle nuove installazioni.
 
 const ICONE = {
   plastica: "🧴",
@@ -40,18 +46,29 @@ class SeritRifiutiCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return { entity: "sensor.rifiuti_domani" };
+    return {};
   }
 
   setConfig(config) {
     this._config = {
-      entity: "sensor.rifiuti_domani",
-      entity_next: "sensor.prossima_raccolta_rifiuti",
       title: "Raccolta differenziata",
       ...config,
     };
     this._lastRender = "";
     this._render();
+  }
+
+  // Risolve un sensore: prima quello configurato, poi il nome
+  // predefinito, infine qualsiasi sensore con lo stesso suffisso
+  // (nuove installazioni con prefisso dispositivo).
+  _resolve(configured, defaultId, suffix) {
+    const states = this._hass.states;
+    if (configured && states[configured]) return states[configured];
+    if (states[defaultId]) return states[defaultId];
+    const found = Object.keys(states)
+      .filter((id) => id.startsWith("sensor.") && id.endsWith(suffix))
+      .sort();
+    return found.length ? states[found[0]] : null;
   }
 
   set hass(hass) {
@@ -64,16 +81,24 @@ class SeritRifiutiCard extends HTMLElement {
   }
 
   _render() {
-    if (!this._hass || !this._config.entity) return;
-    const stateObj = this._hass.states[this._config.entity];
-    const nextObj = this._config.entity_next
-      ? this._hass.states[this._config.entity_next]
-      : null;
+    if (!this._hass) return;
+    const stateObj = this._resolve(
+      this._config.entity,
+      "sensor.rifiuti_domani",
+      "_rifiuti_domani"
+    );
+    const nextObj = this._resolve(
+      this._config.entity_next,
+      "sensor.prossima_raccolta_rifiuti",
+      "_prossima_raccolta_rifiuti"
+    );
 
     let main;
     let active = false;
     if (!stateObj) {
-      main = `Entità non trovata: ${this._config.entity}`;
+      main = `Sensore rifiuti non trovato${
+        this._config.entity ? `: ${this._config.entity}` : ""
+      }`;
     } else {
       const tipi = stateObj.attributes.rifiuti || [];
       if (Number(stateObj.state) > 0 && tipi.length) {
