@@ -15,10 +15,9 @@ stagionali**, perché legge le date reali stampate sul calendario, non uno
 schema settimanale approssimato.
 
 > **Tutti i comuni serviti da Serit** sono supportati: l'elenco dei
-> calendari viene letto dal sito Serit in configurazione. Il parser e'
-> stato validato sui 76 calendari 2026: 75 letti correttamente.
-> Fa eccezione **Valeggio sul Mincio**, il cui PDF ha un layout diverso
-> e non e' al momento supportato.
+> calendari viene letto dal sito Serit in configurazione, incluso
+> **Valeggio sul Mincio**, il cui PDF ha un layout diverso (13 pagine,
+> una per mese) gestito da un parser dedicato.
 
 ## Entità create
 
@@ -137,10 +136,10 @@ automation:
 
 ## Limitazioni
 
-- Il parser è tarato sul layout del calendario Serit (2 pagine per mese,
-  una o due colonne zona). Se il layout cambia, serve un aggiornamento
-  dell'integrazione: la validazione interna lo rileva e lo segnala.
-- **Valeggio sul Mincio** usa un layout PDF diverso e non e' supportato.
+- Il parser è tarato sui layout del calendario Serit (2 pagine per mese,
+  una o due colonne zona; Valeggio sul Mincio: 1 pagina per mese). Se il
+  layout cambia, serve un aggiornamento dell'integrazione: la
+  validazione interna lo rileva e lo segnala.
 - La raccolta ingombranti su prenotazione non è inclusa.
 - Progetto non ufficiale, non affiliato a Serit o ai comuni serviti.
   In caso di dubbio fa fede il calendario cartaceo/PDF ufficiale.

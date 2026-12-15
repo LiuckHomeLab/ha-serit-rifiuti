@@ -12,6 +12,23 @@ Struttura del PDF (verificata sui calendari Serit 2026, ~45 comuni):
 Il parser valida il risultato confrontando il nome del giorno stampato
 con il calendario reale: se il layout del PDF cambia, solleva ValueError
 invece di restituire date sbagliate.
+
+Formato Valeggio sul Mincio (13 pagine: 1 informativa + 12 mesi):
+- Una pagina per mese, Zona A a sinistra (x < 270), giorno e numero al
+  centro (x ~275-350), Zona B a destra (x 390-630); note a x >= 630 e
+  legenda a y > 900 vengono ignorate.
+- Le raccolte sono stampate sulla stessa riga del giorno (top entro
+  ~1 pt da quello dell'etichetta giorno, cioe' ~24 pt sotto il giorno
+  precedente): vengono assegnate alla riga con top piu' vicino.
+- Su alcune righe la grafica decorativa (giochi, hashtag) si sovrappone
+  al testo e l'estrazione parole fonde le lettere. Le parole reali pero'
+  restano distinguibili dal corpo carattere: etichette giorno 15 pt,
+  raccolte 14-15 pt, decorazioni 11 o 27 pt. Filtrando per dimensione
+  (extract_words con extra_attrs) tutte le righe 2026 si leggono per
+  intero, incluse quelle oscurate a occhio nell'estrazione semplice
+  (es. 16 e 18 febbraio): nessuna data viene dedotta o inventata, e se
+  una riga manca davvero il parser solleva ValueError come per il
+  formato standard.
 """
 
 from __future__ import annotations
@@ -27,6 +44,11 @@ KEYWORDS = {"UMIDO", "SECCO", "CARTA", "PLASTICA", "LATTINE", "VERDE", "VETRO"}
 MAX_X = 420  # oltre ci sono le note informative, non le raccolte
 FIRST_MONTH_PAGE = 3  # pagine 0-2: copertina, istruzioni, tipologie
 ZONA_UNICA = "UNICA"
+MESI = [
+    "GENNAIO", "FEBBRAIO", "MARZO", "APRILE", "MAGGIO", "GIUGNO",
+    "LUGLIO", "AGOSTO", "SETTEMBRE", "OTTOBRE", "NOVEMBRE", "DICEMBRE",
+]
+GIORNI_MAIUSCOLI = [g.upper() for g in GIORNI]
 
 
 def year_from_url(url: str) -> int | None:
@@ -75,12 +97,21 @@ def parse_pdf(data: bytes, year: int) -> dict[str, dict[str, list[str]]]:
     stampati sul PDF (maiuscoli), nell'ordine di stampa.
     Solleva ValueError se la struttura non corrisponde a quella attesa.
     """
-    result: dict[str, dict[str, list[str]]] = {}
     with pdfplumber.open(io.BytesIO(data)) as pdf:
+        if len(pdf.pages) == 13:
+            return _parse_valeggio(pdf, year)
+        return _parse_standard(pdf, year)
+
+
+def _parse_standard(pdf, year: int) -> dict[str, dict[str, list[str]]]:
+    """Formato standard: 28 pagine, 2 pagine per mese."""
+    result: dict[str, dict[str, list[str]]] = {}
+    if True:
         if len(pdf.pages) < FIRST_MONTH_PAGE + 24:
             raise ValueError(
                 f"PDF con {len(pdf.pages)} pagine: attese almeno "
-                f"{FIRST_MONTH_PAGE + 24} (12 mesi x 2 pagine)"
+                f"{FIRST_MONTH_PAGE + 24} (12 mesi x 2 pagine) "
+                "oppure 13 (formato Valeggio)"
             )
         zones = _detect_zones(pdf.pages[FIRST_MONTH_PAGE].extract_words())
         if len(zones) > 2:
@@ -151,6 +182,126 @@ def parse_pdf(data: bytes, year: int) -> dict[str, dict[str, list[str]]]:
                         if text not in entry[zona]:
                             entry[zona].append(text)
                 result[date.isoformat()] = entry
+    return result
+
+
+def _parse_valeggio(pdf, year: int) -> dict[str, dict[str, list[str]]]:
+    """Formato Valeggio sul Mincio: 13 pagine, 1 pagina per mese.
+
+    Vedi docstring del modulo per layout e gestione delle righe
+    oscurate dalla grafica decorativa (filtro per corpo carattere,
+    nessuna data dedotta: righe mancanti = ValueError).
+    """
+    result: dict[str, dict[str, list[str]]] = {}
+    for month in range(1, 13):
+        words = pdf.pages[month].extract_words(extra_attrs=["size"])
+        if not any(
+            w["text"] == MESI[month - 1] and w["top"] < 100 and w["size"] > 25
+            for w in words
+        ):
+            raise ValueError(
+                f"Pagina {month + 1}: titolo {MESI[month - 1]} non trovato. "
+                "Layout Valeggio cambiato?"
+            )
+        if not any(w["text"] == str(year) and w["top"] < 60 for w in words):
+            raise ValueError(
+                f"{MESI[month - 1]}: anno {year} non stampato in testa. "
+                "Anno sbagliato o layout cambiato?"
+            )
+        # Intestazioni zona in testa pagina (escluse le note a destra).
+        zones: list[tuple[str, float]] = []
+        for word in words:
+            if word["text"].upper() != "ZONA" or word["top"] > 90:
+                continue
+            if word["x0"] >= 630:
+                continue
+            label = None
+            for other in words:
+                if (
+                    other["x0"] > word["x1"]
+                    and abs(other["top"] - word["top"]) < 6
+                    and other["x0"] < 630
+                ):
+                    if label is None or other["x0"] < label["x0"]:
+                        label = other
+            if label is not None:
+                zones.append(
+                    (label["text"].upper().strip('.,"“”'), word["x0"])
+                )
+        zones.sort(key=lambda z: z[1])
+        labels = [z[0] for z in zones]
+        if len(labels) != 2 or len(set(labels)) != 2:
+            raise ValueError(
+                f"{MESI[month - 1]}: attese 2 colonne-zona, "
+                f"trovate {labels}. Layout Valeggio cambiato?"
+            )
+
+        # Righe-giorno: etichetta 15 pt al centro, numero a destra.
+        rows: list[tuple[float, str, int]] = []
+        for word in words:
+            if (
+                word["text"] in GIORNI_MAIUSCOLI
+                and 260 < word["x0"] < 360
+                and 100 < word["top"] < 900
+                and abs(word["size"] - 15) < 0.6
+            ):
+                numbers = [
+                    o
+                    for o in words
+                    if abs(o["top"] - word["top"]) < 3
+                    and word["x1"] < o["x0"] < 360
+                    and o["text"].isdigit()
+                    and abs(o["size"] - 15) < 0.6
+                ]
+                if numbers:
+                    rows.append(
+                        (word["top"], word["text"], int(numbers[0]["text"]))
+                    )
+        rows.sort()
+        ndays = (
+            datetime.date(year + (month == 12), month % 12 + 1, 1)
+            - datetime.date(year, month, 1)
+        ).days
+        found = [num for _, _, num in rows]
+        if found != list(range(1, ndays + 1)):
+            missing = [d for d in range(1, ndays + 1) if d not in found]
+            raise ValueError(
+                f"Mese {month}/{year} (Valeggio): righe-giorno {found}, "
+                f"attese 1-{ndays} (mancanti: {missing}). "
+                "Layout del PDF cambiato?"
+            )
+
+        for top, weekday_name, day in rows:
+            date = datetime.date(year, month, day)
+            expected = GIORNI_MAIUSCOLI[date.weekday()]
+            if weekday_name != expected:
+                raise ValueError(
+                    f"{date.isoformat()}: il PDF dice '{weekday_name}', "
+                    f"il calendario '{expected}'. "
+                    "Anno sbagliato o layout cambiato?"
+                )
+            entry: dict[str, list[str]] = {label: [] for label in labels}
+            # Raccolte sulla stessa riga del giorno, corpo 14-15 pt:
+            # esclude decorazioni (11/27 pt), note (x >= 630) e
+            # legenda (y > 900).
+            collections = [
+                w
+                for w in words
+                if w["text"] in KEYWORDS
+                and abs(w["top"] - top) < 8
+                and w["top"] < 900
+                and 13.5 <= w["size"] <= 15.5
+            ]
+            for word in sorted(collections, key=lambda w: w["x0"]):
+                if 40 <= word["x0"] < 270:
+                    zona = labels[0]
+                elif 390 <= word["x0"] < 630:
+                    zona = labels[1]
+                else:
+                    continue
+                if word["text"] not in entry[zona]:
+                    entry[zona].append(word["text"])
+            result[date.isoformat()] = entry
     return result
 
 
