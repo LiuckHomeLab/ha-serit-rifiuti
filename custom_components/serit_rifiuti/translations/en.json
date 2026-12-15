@@ -64,5 +64,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "calendario_non_leggibile": {
+      "title": "Serit calendar unreadable",
+      "description": "The {calendario} calendar can no longer be read ({errore}). The PDF format may have changed: an integration update is needed. Cached data is used meanwhile, if available."
+    }
   }
 }

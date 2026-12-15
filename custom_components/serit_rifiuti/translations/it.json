@@ -64,5 +64,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "calendario_non_leggibile": {
+      "title": "Calendario Serit non leggibile",
+      "description": "Il calendario {calendario} non si riesce più a leggere ({errore}). Il formato del PDF potrebbe essere cambiato: serve un aggiornamento dell'integrazione. Nel frattempo vengono usati i dati in cache, se presenti."
+    }
   }
 }

@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -97,6 +98,20 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 parse_pdf, pdf_bytes, year
             )
         except Exception as err:  # noqa: BLE001 - fallback alla cache
+            # Formato PDF cambiato o calendario sparito: segnala in
+            # Repairs, cosi' non resta un guasto silenzioso.
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                "calendario_non_leggibile",
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="calendario_non_leggibile",
+                translation_placeholders={
+                    "calendario": self.calendario,
+                    "errore": str(err),
+                },
+            )
             if self._cache:
                 _LOGGER.warning(
                     "Aggiornamento calendario rifiuti fallito (%s), uso la cache",
@@ -116,6 +131,7 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for day, value in merged.items()
             if int(day[:4]) >= current_year - 1
         }
+        ir.async_delete_issue(self.hass, DOMAIN, "calendario_non_leggibile")
         data = {"days": merged, "source_url": url, "year": year}
         self._cache = data
         self.source_url = url
