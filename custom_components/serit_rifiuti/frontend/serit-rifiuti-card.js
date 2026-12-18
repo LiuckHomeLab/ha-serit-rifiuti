@@ -129,7 +129,7 @@ class SeritRifiutiCard extends HTMLElement {
 
     const html = `
       <style>
-        ha-card { padding: 12px 16px; }
+        ha-card { padding: 12px 16px; border-radius: 24px; overflow: hidden; box-sizing: border-box; }
         .row { display: flex; align-items: center; gap: 14px; }
         .icon {
           --mdc-icon-size: 40px;
