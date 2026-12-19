@@ -38,13 +38,9 @@ class SeritRifiutiSensorBase(CoordinatorEntity[SeritRifiutiCoordinator], SensorE
 
     _attr_has_entity_name = False
     _attr_icon = "mdi:trash-can-outline"
-    _suggested_object_id: str | None = None
-
-    @property
-    def suggested_object_id(self) -> str | None:
-        # Entity id pulito (sensor.rifiuti_domani) senza prefisso device,
-        # per compatibilita' con automazioni esistenti.
-        return self._suggested_object_id
+    # Entity id pulito (sensor.rifiuti_domani) senza prefisso device,
+    # per compatibilita' con automazioni esistenti: impostato nelle
+    # sottoclassi come _attr_suggested_object_id.
 
     def __init__(
         self, coordinator: SeritRifiutiCoordinator, entry: ConfigEntry
@@ -91,7 +87,7 @@ class RifiutiGiornoSensor(SeritRifiutiSensorBase):
         self._offset = offset
         label = "oggi" if offset == 0 else "domani"
         self._attr_name = f"Rifiuti {label}"
-        self._suggested_object_id = f"rifiuti_{label}"
+        self._attr_suggested_object_id = f"rifiuti_{label}"
         self._attr_unique_id = f"{entry.entry_id}_rifiuti_{label}"
         self._attr_native_unit_of_measurement = "tipi"
 
@@ -123,7 +119,7 @@ class ProssimaRaccoltaSensor(SeritRifiutiSensorBase):
     ) -> None:
         super().__init__(coordinator, entry)
         self._attr_name = "Prossima raccolta rifiuti"
-        self._suggested_object_id = "prossima_raccolta_rifiuti"
+        self._attr_suggested_object_id = "prossima_raccolta_rifiuti"
         self._attr_unique_id = f"{entry.entry_id}_prossima_raccolta"
 
     @property

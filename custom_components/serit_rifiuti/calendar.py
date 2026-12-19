@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .events import collection_description, collection_summary, event_dates
 from .coordinator import SeritRifiutiCoordinator
 
 
@@ -32,10 +33,7 @@ class RaccoltaRifiutiCalendar(
 
     _attr_has_entity_name = False
     _attr_name = "Raccolta rifiuti"
-
-    @property
-    def suggested_object_id(self) -> str:
-        return "raccolta_rifiuti"
+    _attr_suggested_object_id = "raccolta_rifiuti"
 
     def __init__(
         self, coordinator: SeritRifiutiCoordinator, entry: ConfigEntry
@@ -53,12 +51,13 @@ class RaccoltaRifiutiCalendar(
         types = self.coordinator.collections_on(date)
         if not types:
             return None
-        summary = " + ".join(t.capitalize() for t in types)
         return CalendarEvent(
-            summary=summary,
+            summary=collection_summary(types),
             start=date,
             end=date + datetime.timedelta(days=1),
-            description=self.coordinator.device_name,
+            description=collection_description(
+                types, self.coordinator.device_name
+            ),
         )
 
     @property
@@ -75,11 +74,8 @@ class RaccoltaRifiutiCalendar(
         end_date: datetime.datetime,
     ) -> list[CalendarEvent]:
         events: list[CalendarEvent] = []
-        date = start_date.date()
-        last = end_date.date()
-        while date <= last:
+        for date in event_dates(start_date, end_date):
             event = self._event_for(date)
             if event:
                 events.append(event)
-            date += datetime.timedelta(days=1)
         return events

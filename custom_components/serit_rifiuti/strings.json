@@ -40,6 +40,13 @@
     "step": {
       "init": {
         "title": "Serit Rifiuti",
+        "menu_options": {
+          "notify": "Notifica serale (orario e destinatari)",
+          "calendario": "Calendario e zona"
+        }
+      },
+      "calendario": {
+        "title": "Serit Rifiuti",
         "description": "Modifica calendario e URL del PDF. Lascia l'URL vuoto per la ricerca automatica sul sito Serit.",
         "data": {
           "calendario": "Calendario",
@@ -55,7 +62,7 @@
       },
       "notify": {
         "title": "Notifica serale",
-        "description": "Configura la notifica serale per la raccolta di domani.",
+        "description": "Orario del promemoria e destinatari per la raccolta di domani. Calendario e zona restano invariati.",
         "data": {
           "notify_enabled": "Attiva notifica serale",
           "notify_time": "Orario di invio",

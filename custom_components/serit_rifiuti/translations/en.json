@@ -40,6 +40,13 @@
     "step": {
       "init": {
         "title": "Serit Rifiuti",
+        "menu_options": {
+          "notify": "Evening notification (time and recipients)",
+          "calendario": "Calendar and zone"
+        }
+      },
+      "calendario": {
+        "title": "Serit Rifiuti",
         "description": "Change calendar and PDF URL. Leave the URL empty for automatic discovery on the Serit website.",
         "data": {
           "calendario": "Calendar",
@@ -55,7 +62,7 @@
       },
       "notify": {
         "title": "Evening notification",
-        "description": "Configure the evening notification for tomorrow's collection.",
+        "description": "Reminder time and recipients for tomorrow's collection. Calendar and zone stay unchanged.",
         "data": {
           "notify_enabled": "Enable evening notification",
           "notify_time": "Send time",

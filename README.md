@@ -26,7 +26,7 @@ schema settimanale approssimato.
 | `sensor.rifiuti_oggi` | Numero di tipi raccolti oggi; attributo `rifiuti` con la lista (es. `["secco", "umido"]`) |
 | `sensor.rifiuti_domani` | Come sopra, per domani — pensato per la notifica serale "porta fuori" |
 | `sensor.prossima_raccolta_rifiuti` | Data della prossima raccolta (da domani in poi), con attributi `rifiuti` e `giorni` |
-| `calendar.raccolta_rifiuti` | Un evento giornaliero per ogni giorno di raccolta |
+| `calendar.raccolta_rifiuti` | Un evento giornaliero per ogni giorno di raccolta: titolo con i tipi (es. *Plastica + Carta*), descrizione con tipi da portare fuori e comune/zona |
 | `button.rifiuti_invia_notifica` | Invia subito la notifica per domani (prova) |
 
 I tipi di rifiuto sono esposti in minuscolo: `secco`, `umido`, `carta`,
@@ -71,9 +71,11 @@ leggibile, la configurazione viene rifiutata con un errore chiaro.
 ### Notifica serale integrata
 
 Nel secondo passo della configurazione (e poi in qualsiasi momento da
-**Configura** sull'integrazione) puoi attivare la notifica serale:
+**Configura → Notifica serale** sull'integrazione, senza dover
+riselezionare calendario e zona) puoi attivare la notifica serale:
 
-- **Orario di invio** (predefinito 20:00);
+- **Orario di invio** configurabile (predefinito 20:00, invariato per
+  chi già usa l'integrazione);
 - **Destinatari**: una o più entità `notify.*` (es. i telefoni con
   l'app Home Assistant);
 - **Avvisa anche se domani non c'è ritiro**: se disattivato, la

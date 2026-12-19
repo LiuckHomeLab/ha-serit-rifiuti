@@ -30,6 +30,7 @@ from .const import (
     DEFAULT_ZONA,
     DOMAIN,
 )
+from .events import effective_option, normalize_notify_time, preserved_calendar_options
 from .parser import ZONA_UNICA, parse_pdf, year_from_url, zones_in
 
 _LOGGER = logging.getLogger(__name__)
@@ -194,7 +195,9 @@ class _SeritFlowMixin:
     def _notify_data(self, user_input: dict[str, Any]) -> dict[str, Any]:
         return {
             CONF_NOTIFY_ENABLED: user_input[CONF_NOTIFY_ENABLED],
-            CONF_NOTIFY_TIME: str(user_input[CONF_NOTIFY_TIME]),
+            CONF_NOTIFY_TIME: normalize_notify_time(
+                user_input[CONF_NOTIFY_TIME], DEFAULT_NOTIFY_TIME
+            ),
             CONF_NOTIFY_TARGETS: user_input.get(CONF_NOTIFY_TARGETS, []),
             CONF_NOTIFY_WHEN_EMPTY: user_input[CONF_NOTIFY_WHEN_EMPTY],
         }
@@ -276,12 +279,21 @@ class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
         }
 
     def _current(self, key: str, default: Any) -> Any:
-        return self._entry.options.get(key, self._entry.data.get(key, default))
+        return effective_option(self._entry.options, self._entry.data, key, default)
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        result = await self._step_calendario(user_input, "init")
+        # Menu: l'orario promemoria si cambia da solo, senza riscaricare
+        # il PDF; calendario/zona restano un percorso separato.
+        return self.async_show_menu(
+            step_id="init", menu_options=["notify", "calendario"]
+        )
+
+    async def async_step_calendario(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        result = await self._step_calendario(user_input, "calendario")
         if result is not None:
             return result
         return await self.async_step_zona()
@@ -301,6 +313,19 @@ class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
         if user_input is not None:
             error = _notify_error(user_input)
             if error is None:
+                if not self._data:
+                    # Arrivo diretto dal menu: conserva calendario, comune,
+                    # zona e URL correnti (anche se svuotati).
+                    current = {**self._entry.data, **self._entry.options}
+                    self._data = preserved_calendar_options(
+                        current,
+                        {
+                            CONF_CALENDARIO: DEFAULT_CALENDARIO,
+                            CONF_COMUNE: DEFAULT_COMUNE,
+                            CONF_ZONA: DEFAULT_ZONA,
+                            CONF_PDF_URL: "",
+                        },
+                    )
                 self._data.update(self._notify_data(user_input))
                 return self.async_create_entry(title="", data=self._data)
             errors["base"] = error

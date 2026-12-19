@@ -28,6 +28,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import SeritRifiutiCoordinator
+from .events import effective_option, parse_notify_time
 from .notification import async_send_notification
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.BUTTON]
 
 CARD_URL = "/serit_rifiuti/serit-rifiuti-card.js"
-CARD_VERSION = "1.3.5"
+CARD_VERSION = "1.3.6"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -58,7 +59,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 
 def _entry_option(entry: ConfigEntry, key: str, default):
-    return entry.options.get(key, entry.data.get(key, default))
+    # Un campo svuotato in options (''/[]/False) resta svuotato.
+    return effective_option(entry.options, entry.data, key, default)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -81,11 +83,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         targets = _entry_option(entry, CONF_NOTIFY_TARGETS, [])
         when_empty = _entry_option(entry, CONF_NOTIFY_WHEN_EMPTY, True)
         time_str = _entry_option(entry, CONF_NOTIFY_TIME, DEFAULT_NOTIFY_TIME)
+        notify_time = parse_notify_time(time_str, DEFAULT_NOTIFY_TIME)
         try:
-            notify_time = datetime.time.fromisoformat(str(time_str))
+            datetime.time.fromisoformat(str(time_str))
         except ValueError:
-            _LOGGER.warning("Orario notifica non valido: %s", time_str)
-            notify_time = datetime.time(20, 0)
+            _LOGGER.warning(
+                "Orario notifica non valido %r, uso %s", time_str, notify_time
+            )
 
         @callback
         def _scheduled_notification(_now: datetime.datetime) -> None:

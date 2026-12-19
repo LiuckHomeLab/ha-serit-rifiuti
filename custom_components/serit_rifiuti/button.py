@@ -15,6 +15,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import SeritRifiutiCoordinator
+from .events import effective_option
 from .notification import async_send_notification
 
 
@@ -35,10 +36,7 @@ class InviaNotificaButton(
     _attr_has_entity_name = False
     _attr_name = "Invia notifica rifiuti"
     _attr_icon = "mdi:bell-ring-outline"
-
-    @property
-    def suggested_object_id(self) -> str:
-        return "rifiuti_invia_notifica"
+    _attr_suggested_object_id = "rifiuti_invia_notifica"
 
     def __init__(
         self, coordinator: SeritRifiutiCoordinator, entry: ConfigEntry
@@ -54,11 +52,11 @@ class InviaNotificaButton(
         )
 
     async def async_press(self) -> None:
-        targets = self._entry.options.get(
-            CONF_NOTIFY_TARGETS, self._entry.data.get(CONF_NOTIFY_TARGETS, [])
+        targets = effective_option(
+            self._entry.options, self._entry.data, CONF_NOTIFY_TARGETS, []
         )
-        when_empty = self._entry.options.get(
-            CONF_NOTIFY_WHEN_EMPTY, self._entry.data.get(CONF_NOTIFY_WHEN_EMPTY, True)
+        when_empty = effective_option(
+            self._entry.options, self._entry.data, CONF_NOTIFY_WHEN_EMPTY, True
         )
         await async_send_notification(
             self.hass, self.coordinator, targets, when_empty, force=True
