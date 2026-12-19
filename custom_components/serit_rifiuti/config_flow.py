@@ -44,7 +44,12 @@ from .const import (
     TYPE_ICONS,
     WASTE_TYPES,
 )
-from .events import effective_option, normalize_notify_time, preserved_options
+from .events import (
+    effective_option,
+    form_value,
+    normalize_notify_time,
+    preserved_options,
+)
 from .parser import ZONA_UNICA, parse_pdf, year_from_url, zones_in
 
 _LOGGER = logging.getLogger(__name__)
@@ -383,7 +388,14 @@ class SeritRifiutiConfigFlow(
                 return self.async_create_entry(title=self._title(), data=self._data)
             errors["base"] = error
         return self.async_show_form(
-            step_id="notify", data_schema=_notify_schema(), errors=errors
+            step_id="notify",
+            data_schema=_notify_schema(
+                form_value(user_input, CONF_NOTIFY_ENABLED, True),
+                form_value(user_input, CONF_NOTIFY_TIME, DEFAULT_NOTIFY_TIME),
+                form_value(user_input, CONF_NOTIFY_TARGETS, []),
+                form_value(user_input, CONF_NOTIFY_WHEN_EMPTY, True),
+            ),
+            errors=errors,
         )
 
     @staticmethod
@@ -460,10 +472,26 @@ class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="notify",
             data_schema=_notify_schema(
-                self._current(CONF_NOTIFY_ENABLED, False),
-                self._current(CONF_NOTIFY_TIME, DEFAULT_NOTIFY_TIME),
-                self._current(CONF_NOTIFY_TARGETS, []),
-                self._current(CONF_NOTIFY_WHEN_EMPTY, True),
+                form_value(
+                    user_input,
+                    CONF_NOTIFY_ENABLED,
+                    self._current(CONF_NOTIFY_ENABLED, False),
+                ),
+                form_value(
+                    user_input,
+                    CONF_NOTIFY_TIME,
+                    self._current(CONF_NOTIFY_TIME, DEFAULT_NOTIFY_TIME),
+                ),
+                form_value(
+                    user_input,
+                    CONF_NOTIFY_TARGETS,
+                    self._current(CONF_NOTIFY_TARGETS, []),
+                ),
+                form_value(
+                    user_input,
+                    CONF_NOTIFY_WHEN_EMPTY,
+                    self._current(CONF_NOTIFY_WHEN_EMPTY, True),
+                ),
             ),
             errors=errors,
         )
@@ -483,18 +511,46 @@ class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="bidone",
             data_schema=_bin_schema(
-                self._current(CONF_BIN_REMINDER_ENABLED, False),
-                self._current(
-                    CONF_BIN_REMINDER_TIME, DEFAULT_BIN_REMINDER_TIME
+                form_value(
+                    user_input,
+                    CONF_BIN_REMINDER_ENABLED,
+                    self._current(CONF_BIN_REMINDER_ENABLED, False),
                 ),
-                self._current(CONF_BIN_RETURN_REMINDER_ENABLED, False),
-                self._current(
+                form_value(
+                    user_input,
+                    CONF_BIN_REMINDER_TIME,
+                    self._current(
+                        CONF_BIN_REMINDER_TIME, DEFAULT_BIN_REMINDER_TIME
+                    ),
+                ),
+                form_value(
+                    user_input,
+                    CONF_BIN_RETURN_REMINDER_ENABLED,
+                    self._current(CONF_BIN_RETURN_REMINDER_ENABLED, False),
+                ),
+                form_value(
+                    user_input,
                     CONF_BIN_RETURN_REMINDER_TIME,
-                    DEFAULT_BIN_RETURN_REMINDER_TIME,
+                    self._current(
+                        CONF_BIN_RETURN_REMINDER_TIME,
+                        DEFAULT_BIN_RETURN_REMINDER_TIME,
+                    ),
                 ),
-                self._current(CONF_BIN_REMINDER_TARGETS, []),
-                self._current(CONF_BIN_RESET_DAYS, DEFAULT_BIN_RESET_DAYS),
-                self._current(CONF_BIN_TYPES, list(DEFAULT_BIN_TYPES)),
+                form_value(
+                    user_input,
+                    CONF_BIN_REMINDER_TARGETS,
+                    self._current(CONF_BIN_REMINDER_TARGETS, []),
+                ),
+                form_value(
+                    user_input,
+                    CONF_BIN_RESET_DAYS,
+                    self._current(CONF_BIN_RESET_DAYS, DEFAULT_BIN_RESET_DAYS),
+                ),
+                form_value(
+                    user_input,
+                    CONF_BIN_TYPES,
+                    self._current(CONF_BIN_TYPES, list(DEFAULT_BIN_TYPES)),
+                ),
             ),
             errors=errors,
         )

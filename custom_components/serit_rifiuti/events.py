@@ -77,6 +77,19 @@ def normalize_notify_time(value: Any, default: str = "20:00:00") -> str:
     return parse_notify_time(value, default).isoformat()
 
 
+def form_value(submitted: dict | None, key: str, fallback: Any) -> Any:
+    """Valore da mostrare nel form: quello appena inserito vince.
+
+    Se la validazione fallisce (es. promemoria attivo senza
+    destinatari) il form va ripresentato con le scelte dell'utente,
+    non con i valori salvati: altrimenti un toggle appena acceso
+    torna spento e sembra che la selezione non resti.
+    """
+    if submitted is not None and key in submitted:
+        return submitted[key]
+    return fallback
+
+
 def effective_option(options: dict, data: dict, key: str, default: Any) -> Any:
     """Valore effettivo: options vince anche se svuotato (''/[]/False)."""
     if key in (options or {}):

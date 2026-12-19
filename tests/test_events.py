@@ -18,6 +18,7 @@ from events import (  # noqa: E402
     collection_summary,
     effective_option,
     event_dates,
+    form_value,
     normalize_notify_time,
     parse_notify_time,
     preserved_calendar_options,
@@ -95,3 +96,16 @@ def test_preserved_options_all_sections():
     assert kept["bin_reminder_enabled"] is True
     assert kept["pdf_url"] == ""
     assert kept["bin_reset_days"] == 2  # assente: default
+
+
+def test_form_value_keeps_submitted_toggle_on_error():
+    # Regressione v1.4.2: promemoria bidone fuori acceso ma senza
+    # destinatari -> errore bin_targets_required e form ripresentato
+    # con i valori salvati (toggle spento): sembrava non restare
+    # selezionato. Il valore appena inserito deve vincere.
+    submitted = {"bin_reminder_enabled": True, "bin_reminder_targets": []}
+    assert form_value(submitted, "bin_reminder_enabled", False) is True
+    assert form_value(submitted, "bin_reminder_targets", ["notify.a"]) == []
+    # Senza invio (prima apertura) resta il valore salvato/default.
+    assert form_value(None, "bin_reminder_enabled", False) is False
+    assert form_value({}, "bin_reminder_enabled", True) is True
