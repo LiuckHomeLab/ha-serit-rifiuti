@@ -1,0 +1,265 @@
+// Test della card Lovelace Serit Rifiuti fuori da Home Assistant.
+// Esecuzione: node tests/test_card.mjs
+import assert from "node:assert";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const cardPath = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "custom_components",
+  "serit_rifiuti",
+  "frontend",
+  "serit-rifiuti-card.js"
+);
+
+// --- Stub minimi del DOM / registrazione card ---
+class FakeButton {
+  constructor(azione, label) {
+    this.dataset = { azione };
+    this.label = label;
+    this.disabled = false;
+    this.isConnected = true;
+    this._click = null;
+  }
+  addEventListener(event, fn) {
+    if (event === "click") this._click = fn;
+  }
+  async click() {
+    await this._click();
+  }
+}
+
+class FakeShadow {
+  set innerHTML(html) {
+    this._html = html;
+    this._buttons = [
+      ...html.matchAll(/data-azione="(\w+)">([^<]+)<\/button>/g),
+    ].map((m) => new FakeButton(m[1], m[2]));
+  }
+  get innerHTML() {
+    return this._html || "";
+  }
+  querySelectorAll() {
+    return this._buttons || [];
+  }
+}
+
+let CardClass = null;
+globalThis.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = new FakeShadow();
+    return this.shadowRoot;
+  }
+};
+globalThis.customElements = {
+  define: (_name, cls) => {
+    CardClass = cls;
+  },
+};
+globalThis.window = {};
+
+eval(fs.readFileSync(cardPath, "utf8"));
+assert.ok(CardClass, "card registrata");
+assert.equal(window.customCards[0].type, "serit-rifiuti-card");
+
+// --- Helper stati ---
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const oggi = new Date();
+const domani = new Date(oggi);
+domani.setDate(domani.getDate() + 1);
+const tra3 = new Date(oggi);
+tra3.setDate(tra3.getDate() + 3);
+const ieri = new Date(oggi);
+ieri.setDate(ieri.getDate() - 1);
+const fuoriIeriSera = new Date(ieri);
+fuoriIeriSera.setHours(20, 14, 0, 0);
+
+const ent = (entity_id, state, attributes = {}) => ({
+  entity_id,
+  state,
+  attributes,
+});
+
+function makeCard(states, config = {}) {
+  const calls = [];
+  const card = new CardClass();
+  card.setConfig(config);
+  card.hass = {
+    states,
+    callService: async (domain, service, data) => {
+      calls.push([domain, service, data]);
+    },
+  };
+  return { card, calls, html: card.shadowRoot.innerHTML, buttons: card.shadowRoot._buttons };
+}
+
+const base = {
+  "sensor.rifiuti_domani": ent("sensor.rifiuti_domani", "2", {
+    rifiuti: ["plastica", "carta"],
+  }),
+  "sensor.prossima_raccolta_rifiuti": ent(
+    "sensor.prossima_raccolta_rifiuti",
+    iso(domani),
+    { rifiuti: ["plastica", "carta"] }
+  ),
+  "button.bidone_segna_fuori": ent("button.bidone_segna_fuori", "unknown"),
+  "button.bidone_segna_rientrato": ent(
+    "button.bidone_segna_rientrato",
+    "unknown"
+  ),
+  "button.bidone_annulla_conferma": ent(
+    "button.bidone_annulla_conferma",
+    "unknown"
+  ),
+};
+// I pulsanti HA hanno stato timestamp/unknown: unknown non deve
+// bloccare la pressione (solo unavailable degrada al servizio).
+base["button.bidone_segna_fuori"].state = "2026-12-19T20:00:00+01:00";
+
+// 1) Da confermare (sera prima): chip avviso + "Segna fuori".
+{
+  const { html, buttons, calls } = makeCard({
+    ...base,
+    "sensor.bidone_raccolta": ent("sensor.bidone_raccolta", "da_confermare", {
+      data_raccolta: iso(domani),
+      rifiuti: ["plastica", "carta"],
+      azione_richiesta: "porta_fuori",
+    }),
+  });
+  assert.match(html, /Stasera porta fuori: 🧴 Plastica {2}📄 Carta/);
+  assert.match(html, /chip warn">Bidone da confermare fuori</);
+  assert.match(html, /border-radius: 24px/);
+  assert.deepEqual(buttons.map((b) => b.label), ["Segna fuori"]);
+  await buttons[0].click();
+  assert.deepEqual(calls, [
+    ["button", "press", { entity_id: "button.bidone_segna_fuori" }],
+  ]);
+  assert.equal(buttons[0].disabled, true, "doppio tocco bloccato");
+}
+
+// 2) Fuori (giorno del ritiro): chip ok con ora + rientrato/annulla.
+{
+  const { html, buttons, calls } = makeCard({
+    ...base,
+    "sensor.rifiuti_domani": ent("sensor.rifiuti_domani", "0", { rifiuti: [] }),
+    "sensor.prossima_raccolta_rifiuti": ent(
+      "sensor.prossima_raccolta_rifiuti",
+      iso(tra3),
+      { rifiuti: ["umido"] }
+    ),
+    "sensor.bidone_raccolta": ent("sensor.bidone_raccolta", "fuori", {
+      data_raccolta: iso(oggi),
+      rifiuti: ["plastica", "carta"],
+      azione_richiesta: "riporta_dentro",
+      fuori_il: fuoriIeriSera.toISOString(),
+    }),
+  });
+  assert.match(html, /Oggi raccolta: 🧴 Plastica {2}📄 Carta/);
+  assert.match(html, /chip ok">Bidone fuori dalle 20:14</);
+  assert.match(html, /Prossima raccolta:/);
+  assert.deepEqual(buttons.map((b) => b.label), ["Segna rientrato", "Annulla"]);
+  await buttons[1].click();
+  assert.deepEqual(calls, [
+    ["button", "press", { entity_id: "button.bidone_annulla_conferma" }],
+  ]);
+}
+
+// 3) Rientrato: chip neutra, nessun pulsante, prossima raccolta.
+{
+  const { html, buttons } = makeCard({
+    ...base,
+    "sensor.rifiuti_domani": ent("sensor.rifiuti_domani", "0", { rifiuti: [] }),
+    "sensor.prossima_raccolta_rifiuti": ent(
+      "sensor.prossima_raccolta_rifiuti",
+      iso(tra3),
+      { rifiuti: ["umido"] }
+    ),
+    "sensor.bidone_raccolta": ent("sensor.bidone_raccolta", "rientrato", {
+      data_raccolta: iso(oggi),
+      rifiuti: ["plastica", "carta"],
+      azione_richiesta: "nessuna",
+    }),
+  });
+  assert.match(html, /Domani non è previsto alcun ritiro 🎉/);
+  assert.match(html, /chip done">Bidone rientrato</);
+  assert.match(html, /Prossima raccolta: .* · 🍌 Umido/);
+  assert.equal(buttons.length, 0);
+}
+
+// 4) Nessuna raccolta / sensore assente / unavailable: degrado pulito
+//    alla card raccolta senza chip né pulsanti.
+for (const extra of [
+  {
+    "sensor.bidone_raccolta": ent(
+      "sensor.bidone_raccolta",
+      "nessuna_raccolta",
+      {}
+    ),
+  },
+  {},
+  {
+    "sensor.bidone_raccolta": ent("sensor.bidone_raccolta", "unavailable", {}),
+  },
+]) {
+  const { html, buttons } = makeCard({ ...base, ...extra });
+  assert.match(html, /Stasera porta fuori:/);
+  assert.doesNotMatch(html, /class="chip/);
+  assert.equal(buttons.length, 0);
+}
+
+// 5) Pulsanti assenti: fallback ai servizi serit_rifiuti.
+{
+  const states = { ...base };
+  delete states["button.bidone_segna_fuori"];
+  states["sensor.bidone_raccolta"] = ent(
+    "sensor.bidone_raccolta",
+    "da_confermare",
+    { data_raccolta: iso(domani), rifiuti: ["plastica", "carta"] }
+  );
+  const { buttons, calls } = makeCard(states);
+  await buttons[0].click();
+  assert.deepEqual(calls, [["serit_rifiuti", "segna_bidone_fuori", {}]]);
+}
+
+// 6) Prefisso dispositivo: preme il pulsante della stessa configurazione.
+{
+  const { buttons, calls } = makeCard({
+    ...base,
+    "sensor.casa_bidone_raccolta": ent(
+      "sensor.casa_bidone_raccolta",
+      "da_confermare",
+      { data_raccolta: iso(domani), rifiuti: ["plastica", "carta"] }
+    ),
+    "button.casa_bidone_segna_fuori": ent(
+      "button.casa_bidone_segna_fuori",
+      "2026-12-19T20:00:00+01:00"
+    ),
+  });
+  await buttons[0].click();
+  assert.deepEqual(calls, [
+    ["button", "press", { entity_id: "button.casa_bidone_segna_fuori" }],
+  ]);
+}
+
+// 7) show_bidone: false nasconde chip e pulsanti.
+{
+  const { html, buttons } = makeCard(
+    {
+      ...base,
+      "sensor.bidone_raccolta": ent(
+        "sensor.bidone_raccolta",
+        "da_confermare",
+        { data_raccolta: iso(domani), rifiuti: ["plastica", "carta"] }
+      ),
+    },
+    { show_bidone: false }
+  );
+  assert.doesNotMatch(html, /class="chip/);
+  assert.equal(buttons.length, 0);
+}
+
+console.log("test_card.mjs: tutti i casi OK");

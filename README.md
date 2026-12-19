@@ -108,9 +108,10 @@ la sera prima (o la mattina del ritiro) è `da_confermare`, con
   ripetuto una volta al giorno finché resta fuori). Disattivati e
   **senza destinatari di default**: vanno attivati e i destinatari
   `notify.*` scelti esplicitamente.
-- In plancia i tre pulsanti si possono mettere in una card entità
-  standard accanto alla card Serit Rifiuti (la card inclusa è
-  invariata).
+- In plancia la conferma è integrata nella card Serit Rifiuti inclusa
+  (chip di stato e pulsanti *Segna fuori* / *Segna rientrato* /
+  *Annulla*); i tre pulsanti restano comunque utilizzabili in una card
+  entità standard o nelle automazioni.
 
 ### Export calendario ICS
 
@@ -156,12 +157,30 @@ nel file (`X-WR-TIMEZONE`) con suggerimento di aggiornamento ogni
 
 L'integrazione registra automaticamente la card **Serit Rifiuti**,
 disponibile nel selettore card di Lovelace. Mostra cosa portare fuori
-stasera e, quando diversa da domani, la prossima raccolta:
+stasera, quando diversa da domani la prossima raccolta e la conferma
+bidone fuori/rientrato:
+
+- **Bidone da confermare fuori** (chip di avviso) con pulsante
+  *Segna fuori* la sera prima o la mattina del ritiro;
+- **Bidone fuori dalle HH:MM** (chip verde) con pulsanti
+  *Segna rientrato* e *Annulla* dopo la conferma;
+- **Bidone rientrato** (chip neutra, nessun pulsante) a ciclo chiuso.
+
+La card trova da sola sensori e pulsanti dell'integrazione, anche con
+prefisso dispositivo; se il sensore bidone manca mostra solo la
+raccolta, senza chip né pulsanti, e se mancano i pulsanti usa i
+servizi `serit_rifiuti.segna_bidone_fuori` / `segna_bidone_rientrato`
+/ `annulla_conferma_bidone`.
 
 ```yaml
 type: custom:serit-rifiuti-card
 # entity: sensor.rifiuti_domani                 # opzionale
 # entity_next: sensor.prossima_raccolta_rifiuti # opzionale
+# entity_bidone: sensor.bidone_raccolta         # opzionale
+# button_fuori: button.bidone_segna_fuori          # opzionale
+# button_rientrato: button.bidone_segna_rientrato  # opzionale
+# button_annulla: button.bidone_annulla_conferma   # opzionale
+# show_bidone: true   # opzionale, false nasconde chip e pulsanti bidone
 # title: Raccolta differenziata                 # opzionale
 ```
 
