@@ -50,7 +50,7 @@ I tipi di rifiuto sono esposti in minuscolo: `secco`, `umido`, `carta`,
 Su Home Assistant 2026.11 o successivo (HACS e' diventato Marketplace):
 
 1. Impostazioni → **Marketplace** → **Aggiungi da link** → inserisci
-   `LiuckHomeLab/ha-serit-rifiuti` e conferma (serve collegare GitHub).
+   `LiuckHomeLab/ha-waste-collection-calendar` e conferma (serve collegare GitHub).
 2. Installa **Waste Collection Calendar** e riavvia Home Assistant.
 
 Su versioni precedenti, con HACS: menu ⋮ → **Repository personalizzati**
