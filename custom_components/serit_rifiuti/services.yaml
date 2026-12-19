@@ -8,7 +8,7 @@ esporta_calendario_ics:
   fields:
     entry_id:
       name: ID configurazione
-      description: Solo con più configurazioni Serit Rifiuti.
+      description: Solo con più configurazioni Waste Collection Calendar.
       required: false
       selector:
         text:
@@ -37,7 +37,7 @@ segna_bidone_fuori:
   fields:
     entry_id:
       name: ID configurazione
-      description: Solo con più configurazioni Serit Rifiuti.
+      description: Solo con più configurazioni Waste Collection Calendar.
       required: false
       selector:
         text:
@@ -48,7 +48,7 @@ segna_bidone_rientrato:
   fields:
     entry_id:
       name: ID configurazione
-      description: Solo con più configurazioni Serit Rifiuti.
+      description: Solo con più configurazioni Waste Collection Calendar.
       required: false
       selector:
         text:
@@ -59,7 +59,7 @@ annulla_conferma_bidone:
   fields:
     entry_id:
       name: ID configurazione
-      description: Solo con più configurazioni Serit Rifiuti.
+      description: Solo con più configurazioni Waste Collection Calendar.
       required: false
       selector:
         text:

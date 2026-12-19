@@ -1,4 +1,4 @@
-"""Config flow per Gespa Rifiuti (ex Serit)."""
+"""Config flow per Waste Collection Calendar."""
 
 from __future__ import annotations
 

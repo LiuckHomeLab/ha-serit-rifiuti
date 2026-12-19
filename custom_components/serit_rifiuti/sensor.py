@@ -1,4 +1,4 @@
-"""Sensori Serit Rifiuti: rifiuti oggi, domani e prossima raccolta."""
+"""Sensori Waste Collection Calendar: rifiuti oggi, domani e prossima raccolta."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ class SeritRifiutiSensorBase(CoordinatorEntity[SeritRifiutiCoordinator], SensorE
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=coordinator.device_name,
-            manufacturer="Gespa (ex Serit)",
+            manufacturer="Waste Collection Calendar",
             model="Calendario raccolta rifiuti",
         )
 

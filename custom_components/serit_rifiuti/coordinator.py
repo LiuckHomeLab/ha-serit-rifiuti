@@ -173,7 +173,7 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     err,
                 )
                 return self._cache
-            raise UpdateFailed(f"Impossibile leggere il calendario Gespa: {err}") from err
+            raise UpdateFailed(f"Impossibile leggere il calendario rifiuti: {err}") from err
 
         merged: dict[str, Any] = {}
         if self._cache:

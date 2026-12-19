@@ -1,4 +1,4 @@
-"""Calendario Serit Rifiuti: un evento per ogni giorno di raccolta."""
+"""Calendario Waste Collection Calendar: un evento per ogni giorno di raccolta."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ class RaccoltaRifiutiCalendar(
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=coordinator.device_name,
-            manufacturer="Gespa (ex Serit)",
+            manufacturer="Waste Collection Calendar",
             model="Calendario raccolta rifiuti",
         )
 

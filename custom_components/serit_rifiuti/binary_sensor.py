@@ -1,4 +1,4 @@
-"""Binary sensor Serit Rifiuti: bidone confermato fuori."""
+"""Binary sensor Waste Collection Calendar: bidone confermato fuori."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ class BidoneFuoriBinarySensor(
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=coordinator.device_name,
-            manufacturer="Gespa (ex Serit)",
+            manufacturer="Waste Collection Calendar",
             model="Calendario raccolta rifiuti",
         )
 

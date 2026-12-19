@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="brand/logo.png" alt="Gespa Rifiuti (ex Serit)" width="520">
+  <img src="brand/logo.png" alt="Waste Collection Calendar" width="520">
 </p>
 
-# Gespa Rifiuti (ex Serit) — integrazione Home Assistant
+# Waste Collection Calendar — integrazione Home Assistant
 
 Calendario della raccolta rifiuti porta a porta per i comuni serviti da
 **Gespa S.p.A.** — dal 1° giugno 2026 Serit è diventata Gespa — letto
@@ -11,7 +11,7 @@ automaticamente dal **PDF ufficiale** pubblicato su
 (con fallback alla vecchia pagina
 [serit.info/calendari](https://www.serit.info/calendari/)).
 
-> **Aggiornamento da Serit Rifiuti:** domain (`serit_rifiuti`), entity_id,
+> **Aggiornamento dai nomi precedenti Serit/Gespa Rifiuti:** domain (`serit_rifiuti`), entity_id,
 > unique_id, servizi, endpoint ICS e configurazioni esistenti **non
 > cambiano**: cambia solo il nome visualizzato. Non serve riconfigurare
 > nulla.
@@ -51,7 +51,7 @@ Su Home Assistant 2026.11 o successivo (HACS e' diventato Marketplace):
 
 1. Impostazioni → **Marketplace** → **Aggiungi da link** → inserisci
    `LiuckHomeLab/ha-serit-rifiuti` e conferma (serve collegare GitHub).
-2. Installa **Gespa Rifiuti (ex Serit)** e riavvia Home Assistant.
+2. Installa **Waste Collection Calendar** e riavvia Home Assistant.
 
 Su versioni precedenti, con HACS: menu ⋮ → **Repository personalizzati**
 → aggiungi l'URL di questo repository, categoria **Integrazione**.
@@ -65,7 +65,7 @@ Su versioni precedenti, con HACS: menu ⋮ → **Repository personalizzati**
 ## Configurazione
 
 Impostazioni → Dispositivi e servizi → **Aggiungi integrazione** →
-**Gespa Rifiuti (ex Serit)**:
+**Waste Collection Calendar**:
 
 - **Calendario**: scegli il tuo comune (e la zona, se il comune ha
   calendari separati per zona) dall'elenco letto dai siti Gespa/Serit.
@@ -128,7 +128,7 @@ salvate le nuove opzioni.
   ripetuto una volta al giorno finché resta fuori). Disattivati e
   **senza destinatari di default**: vanno attivati e i destinatari
   `notify.*` scelti esplicitamente.
-- In plancia la conferma è integrata nella card Gespa Rifiuti inclusa
+- In plancia la conferma è integrata nella card Waste Collection Calendar inclusa
   (chip di stato e pulsanti *Segna fuori* / *Segna rientrato* /
   *Annulla*); i tre pulsanti restano comunque utilizzabili in una card
   entità standard o nelle automazioni.
@@ -182,7 +182,7 @@ nel file (`X-WR-TIMEZONE`) con suggerimento di aggiornamento ogni
 
 ## Card Lovelace inclusa
 
-L'integrazione registra automaticamente la card **Gespa Rifiuti (ex Serit)**,
+L'integrazione registra automaticamente la card **Waste Collection Calendar**,
 disponibile nel selettore card di Lovelace. Mostra cosa portare fuori
 stasera, quando diversa da domani la prossima raccolta e la conferma
 bidone fuori/rientrato:

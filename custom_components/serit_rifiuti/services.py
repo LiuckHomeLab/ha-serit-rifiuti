@@ -1,4 +1,4 @@
-"""Servizi Serit Rifiuti: export ICS e conferma bidone.
+"""Servizi Waste Collection Calendar: export ICS e conferma bidone.
 
 - serit_rifiuti.esporta_calendario_ics (risposta con il testo ICS)
 - serit_rifiuti.segna_bidone_fuori / segna_bidone_rientrato /
@@ -49,14 +49,14 @@ def _coordinator(hass: HomeAssistant, entry_id: str | None):
         coordinator = coordinators.get(entry_id)
         if coordinator is None:
             raise ServiceValidationError(
-                f"Configurazione Serit Rifiuti non trovata: {entry_id}"
+                f"Configurazione Waste Collection Calendar non trovata: {entry_id}"
             )
         return coordinator
     if not coordinators:
-        raise ServiceValidationError("Serit Rifiuti non è configurato")
+        raise ServiceValidationError("Waste Collection Calendar non è configurato")
     if len(coordinators) > 1:
         raise ServiceValidationError(
-            "Più configurazioni Serit Rifiuti: indica entry_id"
+            "Più configurazioni Waste Collection Calendar: indica entry_id"
         )
     return next(iter(coordinators.values()))
 

@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Gespa Rifiuti (ex Serit)",
+        "title": "Waste Collection Calendar",
         "description": "Scegli il calendario del tuo comune dall'elenco Gespa (ex Serit). L'URL del PDF puo' restare vuoto: l'integrazione trova da sola il calendario dell'anno corrente sul sito Gespa.",
         "data": {
           "calendario": "Calendario",
@@ -39,7 +39,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Gespa Rifiuti (ex Serit)",
+        "title": "Waste Collection Calendar",
         "menu_options": {
           "notify": "Notifica serale (orario e destinatari)",
           "bidone": "Conferma bidone (promemoria fuori/rientro)",
@@ -47,7 +47,7 @@
         }
       },
       "calendario": {
-        "title": "Gespa Rifiuti (ex Serit)",
+        "title": "Waste Collection Calendar",
         "description": "Modifica calendario e URL del PDF. Lascia l'URL vuoto per la ricerca automatica sul sito Gespa.",
         "data": {
           "calendario": "Calendario",
@@ -93,7 +93,7 @@
   },
   "issues": {
     "calendario_non_leggibile": {
-      "title": "Gespa calendar unreadable",
+      "title": "Waste calendar unreadable",
       "description": "The {calendario} calendar can no longer be read ({errore}). The PDF format may have changed: an integration update is needed. Cached data is used meanwhile, if available."
     }
   },
@@ -104,7 +104,7 @@
       "fields": {
         "entry_id": {
           "name": "ID configurazione",
-          "description": "Solo con più configurazioni Gespa Rifiuti."
+          "description": "Solo con più configurazioni Waste Collection Calendar."
         },
         "giorni_passati": {
           "name": "Giorni passati",
@@ -122,7 +122,7 @@
       "fields": {
         "entry_id": {
           "name": "ID configurazione",
-          "description": "Solo con più configurazioni Gespa Rifiuti."
+          "description": "Solo con più configurazioni Waste Collection Calendar."
         }
       }
     },
@@ -132,7 +132,7 @@
       "fields": {
         "entry_id": {
           "name": "ID configurazione",
-          "description": "Solo con più configurazioni Gespa Rifiuti."
+          "description": "Solo con più configurazioni Waste Collection Calendar."
         }
       }
     },
@@ -142,7 +142,7 @@
       "fields": {
         "entry_id": {
           "name": "ID configurazione",
-          "description": "Solo con più configurazioni Gespa Rifiuti."
+          "description": "Solo con più configurazioni Waste Collection Calendar."
         }
       }
     }

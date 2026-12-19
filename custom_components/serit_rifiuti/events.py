@@ -1,4 +1,4 @@
-"""Logica pura Serit Rifiuti: eventi calendario e orario promemoria.
+"""Logica pura Waste Collection Calendar: eventi calendario e orario promemoria.
 
 Nessuna dipendenza da Home Assistant: testabile fuori da HA.
 """

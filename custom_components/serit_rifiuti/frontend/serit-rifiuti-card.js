@@ -1,4 +1,4 @@
-// Serit Rifiuti Card — card Lovelace inclusa nell'integrazione Serit Rifiuti.
+// Waste Collection Calendar Card — card Lovelace inclusa nell'integrazione Waste Collection Calendar.
 // Mostra cosa portare fuori stasera per la raccolta di domani e, se il
 // sensore bidone è presente, lo stato di conferma fuori/rientrato con i
 // pulsanti per segnarlo (render approvato il 19/12/2026).
@@ -416,8 +416,8 @@ customElements.define("serit-rifiuti-card", SeritRifiutiCard);
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "serit-rifiuti-card",
-  name: "Gespa Rifiuti (ex Serit)",
+  name: "Waste Collection Calendar",
   description:
-    "Cosa portare fuori stasera, prossima raccolta e conferma bidone fuori/rientrato (integrazione Gespa Rifiuti, ex Serit).",
+    "Cosa portare fuori stasera, prossima raccolta e conferma bidone fuori/rientrato (integrazione Waste Collection Calendar).",
   preview: false,
 });

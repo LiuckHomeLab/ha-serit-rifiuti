@@ -1,4 +1,4 @@
-"""Test logica pura Serit Rifiuti (calendario/orario), fuori da HA."""
+"""Test logica pura Waste Collection Calendar (calendario/orario), fuori da HA."""
 
 import datetime as dt
 import pathlib

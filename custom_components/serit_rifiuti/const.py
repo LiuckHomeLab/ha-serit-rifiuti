@@ -1,4 +1,4 @@
-"""Costanti dell'integrazione Gespa Rifiuti (ex Serit)."""
+"""Costanti dell'integrazione Waste Collection Calendar."""
 
 DOMAIN = "serit_rifiuti"
 

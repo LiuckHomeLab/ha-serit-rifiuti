@@ -1,4 +1,4 @@
-"""Integrazione Serit Rifiuti: calendario raccolta rifiuti da PDF Serit."""
+"""Integrazione Waste Collection Calendar: calendario raccolta rifiuti da PDF ufficiali Gespa/Serit."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ PLATFORMS = [
 ]
 
 CARD_URL = "/serit_rifiuti/serit-rifiuti-card.js"
-CARD_VERSION = "1.5.0"
+CARD_VERSION = "1.5.1"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -73,7 +73,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         try:
             async_register_views(hass)
         except Exception:  # noqa: BLE001 - export ICS opzionale
-            _LOGGER.exception("Registrazione endpoint ICS Serit Rifiuti fallita")
+            _LOGGER.exception("Registrazione endpoint ICS Waste Collection Calendar fallita")
     if "frontend" in hass.config.components and "http" in hass.config.components:
         try:
             from homeassistant.components.frontend import add_extra_js_url
@@ -85,7 +85,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             )
             add_extra_js_url(hass, f"{CARD_URL}?v={CARD_VERSION}")
         except Exception:  # noqa: BLE001 - la card e' opzionale
-            _LOGGER.exception("Registrazione card Serit Rifiuti fallita")
+            _LOGGER.exception("Registrazione card Waste Collection Calendar fallita")
     return True
 
 

@@ -1,4 +1,4 @@
-"""Test export ICS Serit Rifiuti, fuori da HA."""
+"""Test export ICS Waste Collection Calendar, fuori da HA."""
 
 import datetime as dt
 import pathlib

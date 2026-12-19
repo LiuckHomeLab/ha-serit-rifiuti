@@ -1,4 +1,4 @@
-// Test della card Lovelace Serit Rifiuti fuori da Home Assistant.
+// Test della card Lovelace Waste Collection Calendar fuori da Home Assistant.
 // Esecuzione: node tests/test_card.mjs
 import assert from "node:assert";
 import fs from "node:fs";
