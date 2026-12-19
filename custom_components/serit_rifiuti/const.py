@@ -1,4 +1,4 @@
-"""Costanti dell'integrazione Serit Rifiuti."""
+"""Costanti dell'integrazione Gespa Rifiuti (ex Serit)."""
 
 DOMAIN = "serit_rifiuti"
 
@@ -50,9 +50,10 @@ ALL_OPTION_KEYS = (
     CONF_BIN_RETURN_TYPES,
 )
 
-# Pagina Serit con l'elenco dei calendari annuali: da qui l'integrazione
-# ricava automaticamente il link al PDF dell'anno corrente.
-CALENDARI_URL = "https://www.serit.info/calendari/"
+# Pagine con l'elenco dei calendari annuali: Gespa (nuova, dal
+# 1 giugno 2026) con fallback alla vecchia pagina Serit.
+CALENDARI_URL = "https://gespaspa.it/it/page/calendari"
+SERIT_CALENDARI_URL = "https://www.serit.info/calendari/"
 
 # Valori predefiniti per le config entry create prima della v1.3.0,
 # quando l'integrazione supportava solo Mozzecane.

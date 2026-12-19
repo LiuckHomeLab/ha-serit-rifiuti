@@ -1,4 +1,4 @@
-"""Coordinator: scarica il PDF Serit, lo parsa e tiene i dati aggiornati."""
+"""Coordinator: scarica il PDF Gespa (ex Serit), lo parsa e tiene i dati."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .catalog import CALENDARI_URL, parse_catalog
+from .catalog import async_fetch_catalog, find_candidates
 from .confirmation import (
     DEFAULT_RESET_DAYS,
     Records,
@@ -28,7 +28,7 @@ from .confirmation import (
 )
 from .const import DEFAULT_BIN_OUT_TYPES, DEFAULT_BIN_RETURN_TYPES, DOMAIN, TYPE_MAP
 from .ics import build_ics, count_events, ics_filename
-from .parser import ZONA_UNICA, parse_pdf, year_from_url
+from .parser import ZONA_UNICA, parse_pdf, validate_parsed, year_from_url
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,8 +40,11 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Scarica e parsa il calendario PDF, con cache su disco.
 
     I dati sono un dict {data_iso: {zona: [tipi]}} che accumula gli
-    anni parsati: a cavallo d'anno, quando Serit pubblica il nuovo
+    anni parsati: a cavallo d'anno, quando Gespa pubblica il nuovo
     PDF, i giorni residui dell'anno vecchio restano disponibili.
+    Se il nuovo PDF non e' leggibile (layout cambiato) la cache
+    precedente resta in uso e viene segnalata una issue in Repairs:
+    il calendario non si perde mai per un cambio di template.
     """
 
     def __init__(
@@ -114,16 +117,21 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     await self._async_save_bin_records()
 
     async def _async_discover_pdf_url(self) -> str:
-        """Trova il link al PDF del calendario scelto sulla pagina Serit."""
+        """Trova il PDF del calendario scelto (Gespa, fallback Serit).
+
+        L'etichetta salvata in configurazione viene cercata in modo
+        tollerante (punteggiatura/accenti/wording cambiati), ma senza
+        mai indovinare tra comuni o zone diverse.
+        """
         session = async_get_clientsession(self.hass)
-        async with session.get(CALENDARI_URL) as response:
-            response.raise_for_status()
-            page_html = await response.text()
-        catalog = parse_catalog(page_html)
-        candidates = [c for c in catalog if c.label == self.calendario]
+        catalog = await async_fetch_catalog(session)
+        candidates = find_candidates(
+            catalog, self.calendario, self.comune, self.zona
+        )
         if not candidates:
             raise UpdateFailed(
-                f"Calendario '{self.calendario}' non trovato su {CALENDARI_URL}"
+                f"Calendario '{self.calendario}' non trovato sui siti "
+                "Gespa/Serit"
             )
         # Se ci sono piu' anni, prendi il piu' recente.
         candidates.sort(key=lambda c: year_from_url(c.url) or 0)
@@ -140,6 +148,10 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             days = await self.hass.async_add_executor_job(
                 parse_pdf, pdf_bytes, year
             )
+            # Valida prima di toccare la cache: anno completo, zona
+            # giusta, raccolte plausibili. Se il template Gespa
+            # cambia ancora, qui scatta Repairs e resta la cache.
+            validate_parsed(days, year, self.zona)
         except Exception as err:  # noqa: BLE001 - fallback alla cache
             # Formato PDF cambiato o calendario sparito: segnala in
             # Repairs, cosi' non resta un guasto silenzioso.
@@ -161,7 +173,7 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     err,
                 )
                 return self._cache
-            raise UpdateFailed(f"Impossibile leggere il calendario Serit: {err}") from err
+            raise UpdateFailed(f"Impossibile leggere il calendario Gespa: {err}") from err
 
         merged: dict[str, Any] = {}
         if self._cache:
@@ -189,7 +201,12 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         if not self.data:
             return []
-        raw = self.data.get("days", {}).get(date.isoformat(), {}).get(self.zona, [])
+        entry = self.data.get("days", {}).get(date.isoformat(), {})
+        raw = entry.get(self.zona)
+        if raw is None:
+            # Calendario diventato a zona unica (o PDF separato per
+            # zona): usa l'unica zona presente invece di restare vuoti.
+            raw = entry.get(ZONA_UNICA, [])
         types: list[str] = []
         for item in raw:
             mapped = TYPE_MAP.get(item, item.lower())

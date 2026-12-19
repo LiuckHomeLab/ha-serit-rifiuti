@@ -416,8 +416,8 @@ customElements.define("serit-rifiuti-card", SeritRifiutiCard);
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "serit-rifiuti-card",
-  name: "Serit Rifiuti",
+  name: "Gespa Rifiuti (ex Serit)",
   description:
-    "Cosa portare fuori stasera, prossima raccolta e conferma bidone fuori/rientrato (integrazione Serit Rifiuti).",
+    "Cosa portare fuori stasera, prossima raccolta e conferma bidone fuori/rientrato (integrazione Gespa Rifiuti, ex Serit).",
   preview: false,
 });

@@ -1,12 +1,20 @@
 <p align="center">
-  <img src="brand/logo.png" alt="Serit Rifiuti" width="520">
+  <img src="brand/logo.png" alt="Gespa Rifiuti (ex Serit)" width="520">
 </p>
 
-# Serit Rifiuti — integrazione Home Assistant
+# Gespa Rifiuti (ex Serit) — integrazione Home Assistant
 
 Calendario della raccolta rifiuti porta a porta per i comuni serviti da
-**Serit** (Consorzio Verona Due), letto automaticamente dal **PDF ufficiale**
-pubblicato su [serit.info/calendari](https://www.serit.info/calendari/).
+**Gespa S.p.A.** — dal 1° giugno 2026 Serit è diventata Gespa — letto
+automaticamente dal **PDF ufficiale** pubblicato su
+[gespaspa.it/it/page/calendari](https://gespaspa.it/it/page/calendari)
+(con fallback alla vecchia pagina
+[serit.info/calendari](https://www.serit.info/calendari/)).
+
+> **Aggiornamento da Serit Rifiuti:** domain (`serit_rifiuti`), entity_id,
+> unique_id, servizi, endpoint ICS e configurazioni esistenti **non
+> cambiano**: cambia solo il nome visualizzato. Non serve riconfigurare
+> nulla.
 
 Niente più eventi inseriti a mano in un calendario: l'integrazione scarica
 il PDF dell'anno corrente, lo interpreta e crea sensori e calendario con
@@ -14,8 +22,8 @@ le raccolte della tua zona — **inclusi spostamenti festivi e potenziamenti
 stagionali**, perché legge le date reali stampate sul calendario, non uno
 schema settimanale approssimato.
 
-> **Tutti i comuni serviti da Serit** sono supportati: l'elenco dei
-> calendari viene letto dal sito Serit in configurazione, incluso
+> **Tutti i comuni serviti da Gespa (ex Serit)** sono supportati: l'elenco
+> dei calendari viene letto dai siti Gespa/Serit in configurazione, incluso
 > **Valeggio sul Mincio**, il cui PDF ha un layout diverso (13 pagine,
 > una per mese) gestito da un parser dedicato.
 
@@ -43,7 +51,7 @@ Su Home Assistant 2026.11 o successivo (HACS e' diventato Marketplace):
 
 1. Impostazioni → **Marketplace** → **Aggiungi da link** → inserisci
    `LiuckHomeLab/ha-serit-rifiuti` e conferma (serve collegare GitHub).
-2. Installa **Serit Rifiuti** e riavvia Home Assistant.
+2. Installa **Gespa Rifiuti (ex Serit)** e riavvia Home Assistant.
 
 Su versioni precedenti, con HACS: menu ⋮ → **Repository personalizzati**
 → aggiungi l'URL di questo repository, categoria **Integrazione**.
@@ -57,15 +65,15 @@ Su versioni precedenti, con HACS: menu ⋮ → **Repository personalizzati**
 ## Configurazione
 
 Impostazioni → Dispositivi e servizi → **Aggiungi integrazione** →
-**Serit Rifiuti**:
+**Gespa Rifiuti (ex Serit)**:
 
 - **Calendario**: scegli il tuo comune (e la zona, se il comune ha
-  calendari separati per zona) dall'elenco letto dal sito Serit.
+  calendari separati per zona) dall'elenco letto dai siti Gespa/Serit.
 - **Zona**: se il calendario scelto contiene due zone in un unico PDF
   (es. Mozzecane Zona A/B, San Bonifacio Zona Blu/Rossa), l'integrazione
   ti chiede quale e' la tua.
 - **URL PDF calendario** (opzionale): lascia vuoto per la ricerca
-  automatica del PDF dell'anno corrente sul sito Serit. Compilalo solo
+  automatica del PDF dell'anno corrente sul sito Gespa. Compilalo solo
   se vuoi forzare un PDF specifico.
 
 Al salvataggio l'integrazione scarica e verifica subito il PDF: se non è
@@ -120,7 +128,7 @@ salvate le nuove opzioni.
   ripetuto una volta al giorno finché resta fuori). Disattivati e
   **senza destinatari di default**: vanno attivati e i destinatari
   `notify.*` scelti esplicitamente.
-- In plancia la conferma è integrata nella card Serit Rifiuti inclusa
+- In plancia la conferma è integrata nella card Gespa Rifiuti inclusa
   (chip di stato e pulsanti *Segna fuori* / *Segna rientrato* /
   *Annulla*); i tre pulsanti restano comunque utilizzabili in una card
   entità standard o nelle automazioni.
@@ -153,13 +161,20 @@ nel file (`X-WR-TIMEZONE`) con suggerimento di aggiornamento ogni
 
 ## Come funziona
 
-- Ogni 12 ore l'integrazione controlla la pagina calendari di Serit,
+- Ogni 12 ore l'integrazione controlla la pagina calendari di Gespa
+  (fallback: vecchia pagina Serit),
   scarica il PDF più recente del calendario scelto e lo interpreta in
   base alla posizione del testo, rilevando automaticamente le colonne
   zona stampate sul PDF (Zona A/B, Blu/Rossa, o zona unica).
 - Il risultato viene **validato** confrontando il nome del giorno
-  stampato con il calendario reale: se Serit cambia il layout del PDF,
-  l'integrazione segnala l'errore invece di mostrare date sbagliate.
+  stampato con il calendario reale, l'anno completo e la zona
+  configurata. Sono supportati il vecchio template Serit, il formato
+  Valeggio e il **nuovo template Gespa 2027** (titolo "MESE ANNO",
+  righe numero+giorno): logo, nome e contatti cambiati non rompono il
+  parser. Se un futuro layout non viene riconosciuto, l'integrazione
+  crea una segnalazione in **Repairs** e continua a usare l'ultimo
+  calendario valido in cache, invece di mostrare date sbagliate o
+  perdere il calendario.
 - I dati parsati sono salvati in cache: a cavallo d'anno, quando esce
   il nuovo calendario, i giorni residui dell'anno vecchio restano
   disponibili, e senza connessione le entità continuano a funzionare
@@ -167,7 +182,7 @@ nel file (`X-WR-TIMEZONE`) con suggerimento di aggiornamento ogni
 
 ## Card Lovelace inclusa
 
-L'integrazione registra automaticamente la card **Serit Rifiuti**,
+L'integrazione registra automaticamente la card **Gespa Rifiuti (ex Serit)**,
 disponibile nel selettore card di Lovelace. Mostra cosa portare fuori
 stasera, quando diversa da domani la prossima raccolta e la conferma
 bidone fuori/rientrato:
@@ -224,7 +239,7 @@ automation:
 
 ## Limitazioni
 
-- Il parser è tarato sui layout del calendario Serit (2 pagine per mese,
+- Il parser è tarato sui layout Serit/Gespa (2 pagine per mese,
   una o due colonne zona; Valeggio sul Mincio: 1 pagina per mese). Se il
   layout cambia, serve un aggiornamento dell'integrazione: la
   validazione interna lo rileva e lo segnala.
@@ -233,5 +248,5 @@ automation:
   abbonamento diretto da calendari esterni con soli URL pubblici
   (vedi sopra). Gli eventi ICS non hanno un promemoria incorporato:
   per gli avvisi usa la notifica serale e i promemoria bidone.
-- Progetto non ufficiale, non affiliato a Serit o ai comuni serviti.
+- Progetto non ufficiale, non affiliato a Gespa, Serit o ai comuni serviti.
   In caso di dubbio fa fede il calendario cartaceo/PDF ufficiale.

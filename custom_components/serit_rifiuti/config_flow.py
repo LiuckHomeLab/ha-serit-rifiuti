@@ -1,4 +1,4 @@
-"""Config flow per Serit Rifiuti."""
+"""Config flow per Gespa Rifiuti (ex Serit)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
-from .catalog import CALENDARI_URL, Calendario, parse_catalog
+from .catalog import Calendario, async_fetch_catalog, normalize_label
 from .const import (
     ALL_OPTION_KEYS,
     CONF_BIN_REMINDER_ENABLED,
@@ -200,11 +200,22 @@ def _bin_error(user_input: dict[str, Any]) -> str | None:
 
 
 async def _async_fetch_catalog(hass: HomeAssistant) -> list[Calendario]:
+    """Catalogo Gespa con fallback Serit, un'etichetta per calendario.
+
+    Se lo stesso calendario compare in piu' anni (2026 e 2027) nel
+    selettore resta solo il PDF piu' recente.
+    """
     session = async_get_clientsession(hass)
-    async with session.get(CALENDARI_URL) as response:
-        response.raise_for_status()
-        page_html = await response.text()
-    return parse_catalog(page_html)
+    catalog = await async_fetch_catalog(session)
+    best: dict[str, Calendario] = {}
+    for item in catalog:
+        key = normalize_label(item.label)
+        current = best.get(key)
+        if current is None or (year_from_url(item.url) or 0) > (
+            year_from_url(current.url) or 0
+        ):
+            best[key] = item
+    return sorted(best.values(), key=lambda c: c.label.lower())
 
 
 async def _async_download_zones(
@@ -217,13 +228,13 @@ async def _async_download_zones(
             response.raise_for_status()
             pdf_bytes = await response.read()
     except Exception:  # noqa: BLE001
-        _LOGGER.exception("Download del PDF Serit fallito")
+        _LOGGER.exception("Download del PDF Gespa fallito")
         return None, "cannot_connect"
     try:
         year = year_from_url(url) or dt_util.now().year
         days = await hass.async_add_executor_job(parse_pdf, pdf_bytes, year)
     except Exception:  # noqa: BLE001
-        _LOGGER.exception("Parsing del PDF Serit fallito")
+        _LOGGER.exception("Parsing del PDF Gespa fallito")
         return None, "invalid_pdf"
     return zones_in(days), None
 
@@ -250,7 +261,7 @@ class _SeritFlowMixin:
         try:
             catalog = await self._async_catalog()
         except Exception:  # noqa: BLE001
-            _LOGGER.exception("Lettura catalogo calendari Serit fallita")
+            _LOGGER.exception("Lettura catalogo calendari Gespa fallita")
             catalog = []
             errors["base"] = "cannot_connect"
         if user_input is not None and catalog:

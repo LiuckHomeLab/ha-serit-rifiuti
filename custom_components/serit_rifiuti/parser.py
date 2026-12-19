@@ -1,4 +1,4 @@
-"""Parser del calendario rifiuti Serit in PDF.
+"""Parser del calendario rifiuti Gespa (ex Serit) in PDF.
 
 Struttura del PDF (verificata sui calendari Serit 2026, ~45 comuni):
 - 28 pagine quadrate; le pagine 3-26 sono i 12 mesi, 2 pagine per mese.
@@ -29,6 +29,14 @@ Formato Valeggio sul Mincio (13 pagine: 1 informativa + 12 mesi):
   (es. 16 e 18 febbraio): nessuna data viene dedotta o inventata, e se
   una riga manca davvero il parser solleva ValueError come per il
   formato standard.
+
+Formato Gespa 2027 (Serit e' diventata Gespa dal 1 giugno 2026):
+- Template nuovo, verificato sul calendario Dolce' 2027 pubblicato
+  dal comune: pagine piu' alte, titolo "MESE ANNO", righe
+  "numero + giorno", raccolte al centro, contatti/mini-calendari a
+  destra. Riconosciuto dalla struttura, non da logo/nome/contatti:
+  un cambio di marchio da solo non lo rompe, un layout diverso
+  solleva ValueError e a monte restano cache + segnalazione Repairs.
 """
 
 from __future__ import annotations
@@ -52,9 +60,13 @@ GIORNI_MAIUSCOLI = [g.upper() for g in GIORNI]
 
 
 def year_from_url(url: str) -> int | None:
-    """Ricava l'anno dal nome del file PDF, es. ...-2026.pdf."""
-    match = re.search(r"(20\d{2})", url.rsplit("/", 1)[-1])
-    return int(match.group(1)) if match else None
+    """Ricava l'anno dal nome del file PDF, es. ...-2027.pdf.
+
+    Se il nome contiene piu' anni (es. "calendario-2026-2027.pdf")
+    vince il piu' recente; la cartella di upload non conta.
+    """
+    years = re.findall(r"(20\d{2})", url.rsplit("/", 1)[-1])
+    return max(int(y) for y in years) if years else None
 
 
 def _detect_zones(words: list[dict]) -> list[tuple[str, float]]:
@@ -98,6 +110,8 @@ def parse_pdf(data: bytes, year: int) -> dict[str, dict[str, list[str]]]:
     Solleva ValueError se la struttura non corrisponde a quella attesa.
     """
     with pdfplumber.open(io.BytesIO(data)) as pdf:
+        if _is_gespa_2027(pdf, year):
+            return _parse_gespa_2027(pdf, year)
         if len(pdf.pages) == 13:
             return _parse_valeggio(pdf, year)
         return _parse_standard(pdf, year)
@@ -303,6 +317,215 @@ def _parse_valeggio(pdf, year: int) -> dict[str, dict[str, list[str]]]:
                     entry[zona].append(word["text"])
             result[date.isoformat()] = entry
     return result
+
+
+def _month_heading(words: list[dict], year: int) -> int | None:
+    """Mese dal titolo grande "GENNAIO 2027" in testa pagina, se c'e'.
+
+    Il titolo del template Gespa 2027 e' a sinistra, corpo ~27 pt;
+    i mini-calendari laterali e l'anteprima di gennaio dell'anno
+    successivo hanno corpo piccolo o anno diverso e sono ignorati.
+    """
+    for word in words:
+        text = word["text"].upper()
+        if (
+            text in MESI
+            and word["x0"] < 120
+            and word["top"] < 100
+            and word.get("size", 0) > 18
+        ):
+            same_line = [
+                w
+                for w in words
+                if abs(w["top"] - word["top"]) < 6 and w["x0"] > word["x1"]
+            ]
+            if any(w["text"] == str(year) for w in same_line):
+                return MESI.index(text) + 1
+    return None
+
+
+def _is_gespa_2027(pdf, year: int) -> bool:
+    """True se il PDF usa il nuovo template Gespa (dal 2027).
+
+    Riconoscimento strutturale, non dal nome file: almeno 10 titoli
+    mese "MESE <anno>" grandi e righe "numero + giorno" a sinistra.
+    Logo, nome e contatti cambiati non influiscono.
+    """
+    headings = 0
+    for page in pdf.pages:
+        words = page.extract_words(extra_attrs=["size"])
+        if _month_heading(words, year) is not None:
+            headings += 1
+    return headings >= 10
+
+
+def _parse_gespa_2027(pdf, year: int) -> dict[str, dict[str, list[str]]]:
+    """Template Gespa 2027 (verificato sul calendario Dolce' 2027).
+
+    28 pagine piu' alte delle vecchie quadrate; 2 pagine per mese con
+    titolo "MESE ANNO", righe "numero giorno-settimana" a sinistra
+    (corpo ~13,5 pt), raccolte in maiuscolo al centro (corpo ~9 pt),
+    santi/festivita', traduzioni inglesi, contatti e mini-calendari
+    a destra da ignorare. "PLASTICA LATTINE" e' stampato senza "E".
+    Le colonne-zona, se presenti, sono rilevate dalle intestazioni
+    "ZONA X" come nel formato standard; se le intestazioni indicano
+    piu' zone ma l'assegnazione e' ambigua il parser solleva
+    ValueError invece di indovinare (cache + Repairs a monte).
+    """
+    # Pagine mese in ordine: titolo grande con l'anno richiesto.
+    month_pages: dict[int, list[list[dict]]] = {}
+    for page in pdf.pages:
+        words = page.extract_words(extra_attrs=["size"])
+        month = _month_heading(words, year)
+        if month is not None:
+            month_pages.setdefault(month, [words])
+        elif month_pages:
+            # Seconda pagina del mese corrente (senza titolo grande):
+            # appartiene all'ultimo mese aperto finche' non ne inizia
+            # un altro; le pagine informative iniziali sono prima di
+            # gennaio e non entrano mai qui.
+            last = max(month_pages)
+            if len(month_pages[last]) == 1:
+                # Solo se contiene righe-giorno grandi a sinistra.
+                if any(
+                    w["text"].lower() in GIORNI
+                    and w["x0"] < 120
+                    and w.get("size", 0) > 11
+                    for w in words
+                ):
+                    month_pages[last].append(words)
+    if sorted(month_pages) != list(range(1, 13)):
+        raise ValueError(
+            f"Template Gespa: mesi trovati {sorted(month_pages)}, "
+            "attesi 1-12. Layout del PDF cambiato?"
+        )
+
+    zones = _detect_zones(month_pages[1][0])
+    if len(zones) > 2:
+        raise ValueError(f"Troppe colonne-zona rilevate: {zones}")
+    boundary = (zones[0][1] + zones[1][1]) / 2 if len(zones) == 2 else None
+
+    result: dict[str, dict[str, list[str]]] = {}
+    for month in range(1, 13):
+        pages_words = month_pages[month]
+        if len(pages_words) != 2:
+            raise ValueError(
+                f"Mese {month}/{year} (Gespa): {len(pages_words)} pagine, "
+                "attese 2. Layout del PDF cambiato?"
+            )
+        rows: list[tuple[int, dict, int]] = []  # (pagina, parola giorno, numero)
+        for page_idx, words in enumerate(pages_words):
+            for word in words:
+                if (
+                    word["text"].lower() in GIORNI
+                    and 40 < word["x0"] < 120
+                    and word.get("size", 0) > 11
+                ):
+                    numbers = [
+                        w
+                        for w in words
+                        if abs(w["top"] - word["top"]) < 4
+                        and w["x1"] < word["x0"]
+                        and w["text"].isdigit()
+                        and w.get("size", 0) > 11
+                    ]
+                    if not numbers:
+                        raise ValueError(
+                            f"Mese {month}/{year} (Gespa): riga "
+                            f"'{word['text']}' senza numero di giorno. "
+                            "Layout del PDF cambiato?"
+                        )
+                    rows.append(
+                        (page_idx, word, int(numbers[0]["text"]))
+                    )
+        rows.sort(key=lambda r: (r[0], r[1]["top"]))
+        ndays = (
+            datetime.date(year + (month == 12), month % 12 + 1, 1)
+            - datetime.date(year, month, 1)
+        ).days
+        found = [num for _, _, num in rows]
+        if found != list(range(1, ndays + 1)):
+            raise ValueError(
+                f"Mese {month}/{year} (Gespa): righe-giorno {found}, "
+                f"attese 1-{ndays}. Layout del PDF cambiato?"
+            )
+        for page_idx, weekday_word, day in rows:
+            date = datetime.date(year, month, day)
+            expected = GIORNI[date.weekday()]
+            if weekday_word["text"].lower() != expected:
+                raise ValueError(
+                    f"{date.isoformat()}: il PDF dice "
+                    f"'{weekday_word['text']}', il calendario "
+                    f"'{expected}'. Anno sbagliato o layout cambiato?"
+                )
+            same_page = [r[1] for r in rows if r[0] == page_idx]
+            pos = same_page.index(weekday_word)
+            y_top = weekday_word["top"] - 2
+            y_bottom = (
+                same_page[pos + 1]["top"] - 2
+                if pos + 1 < len(same_page)
+                else float("inf")
+            )
+            entry: dict[str, list[str]] = {label: [] for label, _ in zones}
+            for word in pages_words[page_idx]:
+                text = word["text"].upper().strip(".,")
+                # Raccolte: maiuscolo italiano al centro, corpo ~9 pt.
+                # Esclude legenda in basso (corpo ~8, y alta sulla
+                # seconda pagina), note/contatti a destra (x >= 430)
+                # e traduzioni inglesi (non sono parole chiave).
+                if (
+                    text in KEYWORDS
+                    and y_top <= word["top"] < y_bottom
+                    and 120 < word["x0"] < 430
+                    and 8.4 <= word.get("size", 0) <= 10.5
+                ):
+                    if boundary is None:
+                        zona = zones[0][0]
+                    else:
+                        zona = (
+                            zones[0][0]
+                            if word["x0"] < boundary
+                            else zones[1][0]
+                        )
+                    if text not in entry[zona]:
+                        entry[zona].append(text)
+            result[date.isoformat()] = entry
+    return result
+
+
+def validate_parsed(
+    days: dict[str, dict[str, list[str]]], year: int, zona: str
+) -> None:
+    """Controlli prima di sostituire la cache con dati nuovi.
+
+    Anno completo, zona configurata presente (o calendario a zona
+    unica) e un numero plausibile di raccolte: se il nuovo PDF e'
+    di un altro comune/zona o il parser ha letto solo una parte,
+    solleva ValueError e la cache precedente resta in uso.
+    """
+    expected_days = (
+        datetime.date(year + 1, 1, 1) - datetime.date(year, 1, 1)
+    ).days
+    in_year = [d for d in days if d.startswith(f"{year}-")]
+    if len(in_year) != expected_days:
+        raise ValueError(
+            f"Calendario {year} incompleto: {len(in_year)} giorni, "
+            f"attesi {expected_days}"
+        )
+    zones = zones_in(days)
+    if zona not in zones and zones != [ZONA_UNICA]:
+        raise ValueError(
+            f"Zona {zona} non presente nel PDF (zone trovate: {zones})"
+        )
+    effective = zona if zona in zones else ZONA_UNICA
+    collections = sum(
+        1 for d in in_year if days[d].get(effective)
+    )
+    if collections < 40:
+        raise ValueError(
+            f"Solo {collections} giorni di raccolta per la zona "
+            f"{effective} nel {year}: PDF o layout non riconosciuti"
+        )
 
 
 def zones_in(data: dict[str, dict[str, list[str]]]) -> list[str]:

@@ -57,7 +57,7 @@ class SeritRifiutiSensorBase(CoordinatorEntity[SeritRifiutiCoordinator], SensorE
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=coordinator.device_name,
-            manufacturer="Serit",
+            manufacturer="Gespa (ex Serit)",
             model="Calendario raccolta rifiuti",
         )
 

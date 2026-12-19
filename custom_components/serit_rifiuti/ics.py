@@ -107,7 +107,7 @@ def build_ics(
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Serit Rifiuti//Home Assistant//IT",
+        "PRODID:-//Gespa Rifiuti//Home Assistant//IT",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         f"X-WR-CALNAME:{escape_text(calendar_name)}",
@@ -125,7 +125,7 @@ def build_ics(
         description = (
             f"{collection_description(types, place)}\n"
             f"Comune/zona: {place}\n"
-            "Fonte: calendario ufficiale Serit (integrazione Serit Rifiuti)."
+            "Fonte: calendario ufficiale Gespa (ex Serit), integrazione Gespa Rifiuti."
         )
         categories = ",".join(t.upper() for t in types)
         lines += [

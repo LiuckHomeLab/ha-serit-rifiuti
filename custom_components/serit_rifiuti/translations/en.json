@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Serit Rifiuti",
-        "description": "Choose your town's calendar from the Serit list. The PDF URL can stay empty: the integration finds the current year's calendar on the Serit website by itself.",
+        "title": "Gespa Rifiuti (ex Serit)",
+        "description": "Choose your town's calendar from the Gespa (formerly Serit) list. The PDF URL can stay empty: the integration finds the current year's calendar on the Gespa website by itself.",
         "data": {
           "calendario": "Calendar",
           "pdf_url": "Calendar PDF URL (optional)"
@@ -28,7 +28,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Could not download data from the Serit website. Check the connection or the URL.",
+      "cannot_connect": "Could not download data from the Gespa/Serit websites. Check the connection or the URL.",
       "invalid_pdf": "The downloaded PDF does not have the expected structure: unsupported layout or wrong URL.",
       "notify_targets_required": "Choose at least one notification recipient, or disable the notification."
     },
@@ -39,7 +39,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Serit Rifiuti",
+        "title": "Gespa Rifiuti (ex Serit)",
         "menu_options": {
           "notify": "Evening notification (time and recipients)",
           "bidone": "Bin confirmation (out/in reminders)",
@@ -47,8 +47,8 @@
         }
       },
       "calendario": {
-        "title": "Serit Rifiuti",
-        "description": "Change calendar and PDF URL. Leave the URL empty for automatic discovery on the Serit website.",
+        "title": "Gespa Rifiuti (ex Serit)",
+        "description": "Change calendar and PDF URL. Leave the URL empty for automatic discovery on the Gespa website.",
         "data": {
           "calendario": "Calendar",
           "pdf_url": "Calendar PDF URL (optional)"
@@ -93,7 +93,7 @@
   },
   "issues": {
     "calendario_non_leggibile": {
-      "title": "Serit calendar unreadable",
+      "title": "Gespa calendar unreadable",
       "description": "The {calendario} calendar can no longer be read ({errore}). The PDF format may have changed: an integration update is needed. Cached data is used meanwhile, if available."
     }
   },
@@ -104,7 +104,7 @@
       "fields": {
         "entry_id": {
           "name": "Configuration ID",
-          "description": "Only with multiple Serit Rifiuti configurations."
+          "description": "Only with multiple Gespa Rifiuti configurations."
         },
         "giorni_passati": {
           "name": "Past days",
@@ -122,7 +122,7 @@
       "fields": {
         "entry_id": {
           "name": "Configuration ID",
-          "description": "Only with multiple Serit Rifiuti configurations."
+          "description": "Only with multiple Gespa Rifiuti configurations."
         }
       }
     },
@@ -132,7 +132,7 @@
       "fields": {
         "entry_id": {
           "name": "Configuration ID",
-          "description": "Only with multiple Serit Rifiuti configurations."
+          "description": "Only with multiple Gespa Rifiuti configurations."
         }
       }
     },
@@ -142,7 +142,7 @@
       "fields": {
         "entry_id": {
           "name": "Configuration ID",
-          "description": "Only with multiple Serit Rifiuti configurations."
+          "description": "Only with multiple Gespa Rifiuti configurations."
         }
       }
     }
