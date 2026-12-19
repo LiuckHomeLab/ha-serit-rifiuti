@@ -126,12 +126,13 @@ base["button.bidone_segna_fuori"].state = "2026-12-19T20:00:00+01:00";
     ...base,
     "sensor.bidone_raccolta": ent("sensor.bidone_raccolta", "da_confermare", {
       data_raccolta: iso(domani),
-      rifiuti: ["plastica", "carta"],
+      rifiuti: ["plastica", "carta", "umido"],
+      rifiuti_bidone: ["umido"],
       azione_richiesta: "porta_fuori",
     }),
   });
-  assert.match(html, /Stasera porta fuori: 🧴 Plastica {2}📄 Carta/);
-  assert.match(html, /chip warn">Bidone da confermare fuori</);
+  assert.match(html, /Stasera porta fuori: 🧴 Plastica {2}📄 Carta {2}🍌 Umido/);
+  assert.match(html, /chip warn">Bidone 🍌 Umido da confermare fuori</);
   assert.match(html, /border-radius: 24px/);
   assert.deepEqual(buttons.map((b) => b.label), ["Segna fuori"]);
   await buttons[0].click();
@@ -153,13 +154,14 @@ base["button.bidone_segna_fuori"].state = "2026-12-19T20:00:00+01:00";
     ),
     "sensor.bidone_raccolta": ent("sensor.bidone_raccolta", "fuori", {
       data_raccolta: iso(oggi),
-      rifiuti: ["plastica", "carta"],
+      rifiuti: ["plastica", "carta", "umido"],
+      rifiuti_bidone: ["umido"],
       azione_richiesta: "riporta_dentro",
       fuori_il: fuoriIeriSera.toISOString(),
     }),
   });
-  assert.match(html, /Oggi raccolta: 🧴 Plastica {2}📄 Carta/);
-  assert.match(html, /chip ok">Bidone fuori dalle 20:14</);
+  assert.match(html, /Oggi raccolta: 🧴 Plastica {2}📄 Carta {2}🍌 Umido/);
+  assert.match(html, /chip ok">Bidone 🍌 Umido fuori dalle 20:14</);
   assert.match(html, /Prossima raccolta:/);
   assert.deepEqual(buttons.map((b) => b.label), ["Segna rientrato", "Annulla"]);
   await buttons[1].click();

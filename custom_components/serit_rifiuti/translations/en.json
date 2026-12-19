@@ -73,8 +73,9 @@
       },
       "bidone": {
         "title": "Bin confirmation",
-        "description": "Optional reminders when the bin is not confirmed: the evening before if it is not out, on collection day if it is not back in. No recipients means no messages. Mark the state with the Bin buttons or the segna_bidone_fuori/rientrato services; it resets automatically after the collection.",
+        "description": "Choose which waste types need out/in bin confirmation: the bin card controls and reminders only apply to these types. Default: residual, organic and glass; paper, plastic, cans and green waste are excluded until selected. Optional reminders when the bin is not confirmed; no recipients means no messages.",
         "data": {
+          "bin_types": "Waste types needing bin confirmation",
           "bin_reminder_enabled": "Bin-out reminder (evening before)",
           "bin_reminder_time": "Bin-out reminder time",
           "bin_return_reminder_enabled": "Bin-return reminder",

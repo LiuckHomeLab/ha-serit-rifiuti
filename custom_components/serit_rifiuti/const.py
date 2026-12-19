@@ -16,6 +16,7 @@ CONF_BIN_RETURN_REMINDER_ENABLED = "bin_return_reminder_enabled"
 CONF_BIN_RETURN_REMINDER_TIME = "bin_return_reminder_time"
 CONF_BIN_REMINDER_TARGETS = "bin_reminder_targets"
 CONF_BIN_RESET_DAYS = "bin_reset_days"
+CONF_BIN_TYPES = "bin_types"
 
 DEFAULT_NOTIFY_TIME = "20:00:00"
 # Promemoria bidone: disattivati e senza destinatari di default
@@ -43,6 +44,7 @@ ALL_OPTION_KEYS = (
     CONF_BIN_RETURN_REMINDER_TIME,
     CONF_BIN_REMINDER_TARGETS,
     CONF_BIN_RESET_DAYS,
+    CONF_BIN_TYPES,
 )
 
 # Pagina Serit con l'elenco dei calendari annuali: da qui l'integrazione
@@ -67,6 +69,15 @@ TYPE_MAP = {
     "VERDE": "verde",
     "VETRO": "vetro",
 }
+
+# Tipi esposti dall'integrazione, in ordine di presentazione nelle opzioni.
+WASTE_TYPES = ("secco", "umido", "carta", "plastica", "lattine", "vetro", "verde")
+
+# Default sensato conferma bidone: contenitori da portare fuori e
+# rientrare. Carta (fascio/scatola), plastica/lattine (sacco) e verde
+# (fascio/sacco) di default non richiedono rientro; tutto modificabile
+# da Configura -> Conferma bidone, anche svuotando la selezione.
+DEFAULT_BIN_TYPES = ["secco", "umido", "vetro"]
 
 TYPE_ICONS = {
     "plastica": "🧴",

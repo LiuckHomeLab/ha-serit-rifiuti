@@ -21,6 +21,7 @@ from .const import (
     CONF_BIN_REMINDER_TARGETS,
     CONF_BIN_REMINDER_TIME,
     CONF_BIN_RESET_DAYS,
+    CONF_BIN_TYPES,
     CONF_BIN_RETURN_REMINDER_ENABLED,
     CONF_BIN_RETURN_REMINDER_TIME,
     CONF_CALENDARIO,
@@ -33,12 +34,15 @@ from .const import (
     CONF_ZONA,
     DEFAULT_BIN_REMINDER_TIME,
     DEFAULT_BIN_RESET_DAYS,
+    DEFAULT_BIN_TYPES,
     DEFAULT_BIN_RETURN_REMINDER_TIME,
     DEFAULT_CALENDARIO,
     DEFAULT_COMUNE,
     DEFAULT_NOTIFY_TIME,
     DEFAULT_ZONA,
     DOMAIN,
+    TYPE_ICONS,
+    WASTE_TYPES,
 )
 from .events import effective_option, normalize_notify_time, preserved_options
 from .parser import ZONA_UNICA, parse_pdf, year_from_url, zones_in
@@ -99,6 +103,7 @@ def _option_defaults() -> dict[str, Any]:
         CONF_BIN_RETURN_REMINDER_TIME: DEFAULT_BIN_RETURN_REMINDER_TIME,
         CONF_BIN_REMINDER_TARGETS: [],
         CONF_BIN_RESET_DAYS: DEFAULT_BIN_RESET_DAYS,
+        CONF_BIN_TYPES: list(DEFAULT_BIN_TYPES),
     }
 
 
@@ -109,9 +114,26 @@ def _bin_schema(
     in_time: str = DEFAULT_BIN_RETURN_REMINDER_TIME,
     targets: list[str] | None = None,
     reset_days: int = DEFAULT_BIN_RESET_DAYS,
+    bin_types: list[str] | None = None,
 ) -> vol.Schema:
     return vol.Schema(
         {
+            vol.Optional(
+                CONF_BIN_TYPES,
+                default=list(DEFAULT_BIN_TYPES if bin_types is None else bin_types),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        selector.SelectOptionDict(
+                            value=t,
+                            label=f"{TYPE_ICONS.get(t, '🗑️')} {t.capitalize()}",
+                        )
+                        for t in WASTE_TYPES
+                    ],
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
             vol.Required(CONF_BIN_REMINDER_ENABLED, default=out_enabled): (
                 selector.BooleanSelector()
             ),
@@ -302,6 +324,12 @@ class _SeritFlowMixin:
             CONF_BIN_RESET_DAYS: int(
                 user_input.get(CONF_BIN_RESET_DAYS, DEFAULT_BIN_RESET_DAYS)
             ),
+            # Selezione vuota resta vuota: nessuna conferma bidone.
+            CONF_BIN_TYPES: [
+                t
+                for t in user_input.get(CONF_BIN_TYPES, [])
+                if t in WASTE_TYPES
+            ],
         }
 
     def _title(self) -> str:
@@ -466,6 +494,7 @@ class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
                 ),
                 self._current(CONF_BIN_REMINDER_TARGETS, []),
                 self._current(CONF_BIN_RESET_DAYS, DEFAULT_BIN_RESET_DAYS),
+                self._current(CONF_BIN_TYPES, list(DEFAULT_BIN_TYPES)),
             ),
             errors=errors,
         )

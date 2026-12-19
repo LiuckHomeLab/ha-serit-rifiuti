@@ -260,11 +260,17 @@ class SeritRifiutiCard extends HTMLElement {
           main = `Raccolta di ${dataBreve(dataRaccolta)}: ${elencoTipi(tipi)}`;
         }
       }
+      const tipiBidone = attrs.rifiuti_bidone || tipi;
+      const elencoBidone = tipiBidone.length
+        ? ` ${elencoTipi(tipiBidone)}`
+        : "";
       if (statoBidone === "da_confermare") {
-        chip = `<span class="chip warn">Bidone da confermare fuori</span>`;
+        chip = `<span class="chip warn">Bidone${escapeHtml(
+          elencoBidone
+        )} da confermare fuori</span>`;
         azioni = ["fuori"];
       } else {
-        let testo = "Bidone fuori";
+        let testo = `Bidone${elencoBidone} fuori`;
         const fuoriIl = attrs.fuori_il ? new Date(attrs.fuori_il) : null;
         if (fuoriIl && !Number.isNaN(fuoriIl.getTime())) {
           const ora = fuoriIl.toLocaleTimeString("it-IT", {
@@ -275,8 +281,10 @@ class SeritRifiutiCard extends HTMLElement {
           ieri.setDate(ieri.getDate() - 1);
           testo =
             isoLocale(fuoriIl) === oggiIso || isoLocale(fuoriIl) === isoLocale(ieri)
-              ? `Bidone fuori dalle ${ora}`
-              : `Bidone fuori da ${dataBreve(isoLocale(fuoriIl))} ${ora}`;
+              ? `Bidone${elencoBidone} fuori dalle ${ora}`
+              : `Bidone${elencoBidone} fuori da ${dataBreve(
+                  isoLocale(fuoriIl)
+                )} ${ora}`;
         }
         chip = `<span class="chip ok">${escapeHtml(testo)}</span>`;
         azioni = ["rientrato", "annulla"];

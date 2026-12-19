@@ -96,6 +96,16 @@ la sera prima (o la mattina del ritiro) è `da_confermare`, con
 `button.bidone_segna_rientrato` lo chiude come `rientrato`.
 `button.bidone_annulla_conferma` annulla una conferma sbagliata.
 
+Da **Configura → Conferma bidone** si scelgono i **tipi con bidone
+da confermare**: card, pulsanti, servizi e promemoria bidone si
+attivano solo per quei tipi (nei giorni misti la chip nomina il tipo
+con bidone, es. *Bidone 🍌 Umido da confermare fuori*). Default
+sensato: **secco, umido e vetro**; carta, plastica, lattine e verde
+sono esclusi finché non vengono selezionati. La selezione si può
+ridurre a un solo tipo (es. solo umido) o svuotare del tutto per
+disattivare la conferma. La notifica serale generale resta per
+tutti i tipi raccolti.
+
 - **Reset automatico**: una raccolta mai confermata si azzera il
   giorno dopo; un bidone fuori mai rientrato resta da rientrare per
   i giorni di grazia configurati (predefinito 2), poi si azzera da
@@ -160,9 +170,10 @@ disponibile nel selettore card di Lovelace. Mostra cosa portare fuori
 stasera, quando diversa da domani la prossima raccolta e la conferma
 bidone fuori/rientrato:
 
-- **Bidone da confermare fuori** (chip di avviso) con pulsante
+- **Bidone <tipo> da confermare fuori** (chip di avviso, solo per i
+  tipi configurati con bidone) con pulsante
   *Segna fuori* la sera prima o la mattina del ritiro;
-- **Bidone fuori dalle HH:MM** (chip verde) con pulsanti
+- **Bidone <tipo> fuori dalle HH:MM** (chip verde) con pulsanti
   *Segna rientrato* e *Annulla* dopo la conferma;
 - **Bidone rientrato** (chip neutra, nessun pulsante) a ciclo chiuso.
 

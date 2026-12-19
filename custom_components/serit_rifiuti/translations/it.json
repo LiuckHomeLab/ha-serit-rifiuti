@@ -73,8 +73,9 @@
       },
       "bidone": {
         "title": "Conferma bidone",
-        "description": "Promemoria opzionali se il bidone non risulta confermato: la sera prima se non è fuori, il giorno del ritiro se non è rientrato. Senza destinatari nessun invio. Lo stato si segna con i pulsanti Bidone o i servizi segna_bidone_fuori/rientrato e si azzera da solo a raccolta conclusa.",
+        "description": "Scegli per quali rifiuti serve confermare bidone fuori e rientro: card e promemoria bidone compaiono solo per questi tipi. Default: secco, umido e vetro; carta, plastica, lattine e verde sono esclusi finché non li selezioni. Promemoria opzionali se il bidone non risulta confermato; senza destinatari nessun invio.",
         "data": {
+          "bin_types": "Tipi con bidone da confermare",
           "bin_reminder_enabled": "Promemoria bidone fuori (sera prima)",
           "bin_reminder_time": "Orario promemoria fuori",
           "bin_return_reminder_enabled": "Promemoria bidone da rientrare",

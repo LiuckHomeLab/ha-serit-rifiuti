@@ -22,10 +22,11 @@ from .confirmation import (
     apply_out,
     expire_records,
     mark_reminder_sent,
+    normalize_bin_types,
     relevant_state,
     reminders_due,
 )
-from .const import DOMAIN, TYPE_MAP
+from .const import DEFAULT_BIN_TYPES, DOMAIN, TYPE_MAP
 from .ics import build_ics, count_events, ics_filename
 from .parser import ZONA_UNICA, parse_pdf, year_from_url
 
@@ -52,6 +53,7 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         pdf_url: str | None,
         store_key: str,
         bin_reset_days: int = DEFAULT_RESET_DAYS,
+        bin_types: list[str] | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -72,6 +74,11 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Conferma bidone fuori/rientrato: Store separato dalla cache
         # calendario, cosi' un refresh del PDF non la azzera mai.
         self.bin_reset_days = max(0, int(bin_reset_days))
+        # Tipi che richiedono conferma bidone fuori/rientro; lista
+        # vuota salvata = nessuna conferma, assente = default sensato.
+        self.bin_types = normalize_bin_types(
+            DEFAULT_BIN_TYPES if bin_types is None else bin_types
+        )
         self._bin_store: Store = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.bidone.{store_key}"
         )
@@ -263,6 +270,7 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._bin_collections(),
             dt_util.now().date(),
             self.bin_reset_days,
+            self.bin_types,
         )
 
     async def _async_save_bin_records(self) -> None:
@@ -275,15 +283,19 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now_iso = dt_util.now().isoformat(timespec="seconds")
         if action == "fuori":
             records, date = apply_out(
-                self.bin_records, collections, today, now_iso
+                self.bin_records, collections, today, now_iso, self.bin_types
             )
         elif action == "rientrato":
             records, date = apply_in(
-                self.bin_records, collections, today, now_iso
+                self.bin_records, collections, today, now_iso, self.bin_types
             )
         elif action == "annulla":
             records, date = apply_cancel(
-                self.bin_records, collections, today, self.bin_reset_days
+                self.bin_records,
+                collections,
+                today,
+                self.bin_reset_days,
+                self.bin_types,
             )
         else:
             raise ValueError(f"Azione bidone sconosciuta: {action}")
@@ -322,6 +334,7 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             in_enabled=in_enabled,
             in_time=in_time,
             reset_days=self.bin_reset_days,
+            bin_types=self.bin_types,
         )
 
     async def async_mark_bin_reminder_sent(

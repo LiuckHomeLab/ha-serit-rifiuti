@@ -26,7 +26,7 @@ from confirmation import (  # noqa: E402
 
 # Raccolte lunedì 21 e giovedì 24 dicembre 2026.
 COLLECTIONS = {
-    dt.date(2026, 12, 21): ["plastica", "carta"],
+    dt.date(2026, 12, 21): ["umido", "carta"],
     dt.date(2026, 12, 24): ["umido"],
     dt.date(2026, 12, 28): ["secco"],
 }
@@ -168,14 +168,72 @@ def test_return_reminder_daily_until_in():
 
 def test_reminder_messages():
     title, message = build_bin_reminder(
-        "fuori", dt.date(2026, 12, 21), ["plastica", "carta"],
+        "fuori", dt.date(2026, 12, 21), ["umido", "carta"],
         "Mozzecane Zona A", dt.date(2026, 12, 20),
     )
     assert title.startswith("⚠️")
     assert "domani" in message and "Mozzecane Zona A" in message
-    assert "Plastica" in message
+    assert "Umido" in message
     title, message = build_bin_reminder(
-        "rientro", dt.date(2026, 12, 21), ["plastica"],
+        "rientro", dt.date(2026, 12, 21), ["umido"],
         "Mozzecane Zona A", dt.date(2026, 12, 22),
     )
     assert "ieri" in message and "riportalo dentro" in message
+
+
+def test_bin_types_filtering():
+    collections = {
+        dt.date(2026, 12, 21): ["plastica", "carta"],
+        dt.date(2026, 12, 22): ["umido", "plastica"],
+        dt.date(2026, 12, 24): ["vetro"],
+    }
+    # Solo umido (configurazione Luca): domani plastica/carta = niente
+    # conferma, prossima raccolta resta visibile negli attributi.
+    state = relevant_state(
+        {}, collections, dt.date(2026, 12, 20), bin_types=["umido"]
+    )
+    assert state["stato"] == "nessuna_raccolta"
+    assert state["prossima_rifiuti"] == ["plastica", "carta"]
+    assert state["prossima_rifiuti_bidone"] == []
+    # Sera prima dell'umido misto: conferma solo per umido, ma
+    # l'elenco raccolta resta completo.
+    state = relevant_state(
+        {}, collections, dt.date(2026, 12, 21), bin_types=["umido"]
+    )
+    assert state["stato"] == "da_confermare"
+    assert state["rifiuti"] == ["umido", "plastica"]
+    assert state["rifiuti_bidone"] == ["umido"]
+    # Azioni saltano i giorni senza bidone.
+    records, date = apply_out(
+        {}, collections, dt.date(2026, 12, 20), NOW, ["umido"]
+    )
+    assert date == dt.date(2026, 12, 22)
+    # Promemoria fuori/rientro solo tipi con bidone.
+    due = reminders_due(
+        {}, collections, dt.datetime(2026, 12, 20, 21, 45),
+        out_enabled=True, out_time=dt.time(21, 30),
+        in_enabled=True, in_time=dt.time(19, 0), bin_types=["umido"],
+    )
+    assert due == []
+    due = reminders_due(
+        {}, collections, dt.datetime(2026, 12, 21, 21, 45),
+        out_enabled=True, out_time=dt.time(21, 30),
+        in_enabled=True, in_time=dt.time(19, 0), bin_types=["umido"],
+    )
+    assert [(d["tipo"], d["rifiuti"]) for d in due] == [("fuori", ["umido"])]
+    due = reminders_due(
+        records, collections, dt.datetime(2026, 12, 22, 19, 30),
+        out_enabled=True, out_time=dt.time(21, 30),
+        in_enabled=True, in_time=dt.time(19, 0), bin_types=["umido"],
+    )
+    assert [(d["tipo"], d["rifiuti"]) for d in due] == [("rientro", ["umido"])]
+    # Selezione vuota salvata: nessuna conferma per nessun tipo.
+    state = relevant_state(
+        {}, collections, dt.date(2026, 12, 21), bin_types=[]
+    )
+    assert state["stato"] == "nessuna_raccolta"
+    assert state["tipi_bidone"] == []
+    # Default sensato senza configurazione: secco/umido/vetro.
+    state = relevant_state({}, collections, dt.date(2026, 12, 23))
+    assert state["stato"] == "da_confermare"
+    assert state["rifiuti_bidone"] == ["vetro"]

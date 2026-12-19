@@ -204,6 +204,8 @@ class BidoneSensor(SeritRifiutiSensorBase):
         return {
             "data_raccolta": date.isoformat() if date else None,
             "rifiuti": state["rifiuti"],
+            "rifiuti_bidone": state.get("rifiuti_bidone", []),
+            "tipi_bidone": state.get("tipi_bidone", []),
             "azione_richiesta": state["azione"],
             "fuori_il": record.get("fuori_il"),
             "rientrato_il": record.get("rientrato_il"),
@@ -211,6 +213,9 @@ class BidoneSensor(SeritRifiutiSensorBase):
                 prossima.isoformat() if prossima else None
             ),
             "prossima_rifiuti": state["prossima_rifiuti"],
+            "prossima_rifiuti_bidone": state.get(
+                "prossima_rifiuti_bidone", []
+            ),
             "comune": self.coordinator.comune,
             "zona": self.coordinator.zona,
         }
