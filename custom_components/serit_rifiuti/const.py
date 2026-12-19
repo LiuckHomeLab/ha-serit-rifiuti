@@ -16,7 +16,9 @@ CONF_BIN_RETURN_REMINDER_ENABLED = "bin_return_reminder_enabled"
 CONF_BIN_RETURN_REMINDER_TIME = "bin_return_reminder_time"
 CONF_BIN_REMINDER_TARGETS = "bin_reminder_targets"
 CONF_BIN_RESET_DAYS = "bin_reset_days"
-CONF_BIN_TYPES = "bin_types"
+CONF_BIN_TYPES = "bin_types"  # legacy v<=1.4.3: stessa lista fuori/rientro
+CONF_BIN_OUT_TYPES = "bin_out_types"
+CONF_BIN_RETURN_TYPES = "bin_return_types"
 
 DEFAULT_NOTIFY_TIME = "20:00:00"
 # Promemoria bidone: disattivati e senza destinatari di default
@@ -44,7 +46,8 @@ ALL_OPTION_KEYS = (
     CONF_BIN_RETURN_REMINDER_TIME,
     CONF_BIN_REMINDER_TARGETS,
     CONF_BIN_RESET_DAYS,
-    CONF_BIN_TYPES,
+    CONF_BIN_OUT_TYPES,
+    CONF_BIN_RETURN_TYPES,
 )
 
 # Pagina Serit con l'elenco dei calendari annuali: da qui l'integrazione
@@ -73,11 +76,17 @@ TYPE_MAP = {
 # Tipi esposti dall'integrazione, in ordine di presentazione nelle opzioni.
 WASTE_TYPES = ("secco", "umido", "carta", "plastica", "lattine", "vetro", "verde")
 
-# Default sensato conferma bidone: contenitori da portare fuori e
-# rientrare. Carta (fascio/scatola), plastica/lattine (sacco) e verde
-# (fascio/sacco) di default non richiedono rientro; tutto modificabile
-# da Configura -> Conferma bidone, anche svuotando la selezione.
-DEFAULT_BIN_TYPES = ["secco", "umido", "vetro"]
+# Default sensati, separati per direzione:
+# - conferma fuori: tutti i tipi vanno esposti la sera prima, anche
+#   sacchetti e fasci;
+# - conferma rientro: solo contenitori da ritirare il giorno dopo.
+# Carta (fascio/scatola), plastica/lattine (sacco) e verde
+# (fascio/sacco) di default non richiedono rientro. Entrambe le liste
+# sono modificabili da Configura -> Conferma bidone, anche svuotandole.
+DEFAULT_BIN_OUT_TYPES = list(WASTE_TYPES)
+DEFAULT_BIN_RETURN_TYPES = ["secco", "umido", "vetro"]
+# Legacy: prima della separazione una sola lista valeva per entrambe.
+DEFAULT_BIN_TYPES = list(DEFAULT_BIN_RETURN_TYPES)
 
 TYPE_ICONS = {
     "plastica": "🧴",

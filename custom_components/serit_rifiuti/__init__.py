@@ -21,6 +21,8 @@ from .const import (
     CONF_BIN_REMINDER_TARGETS,
     CONF_BIN_REMINDER_TIME,
     CONF_BIN_RESET_DAYS,
+    CONF_BIN_OUT_TYPES,
+    CONF_BIN_RETURN_TYPES,
     CONF_BIN_TYPES,
     CONF_BIN_RETURN_REMINDER_ENABLED,
     CONF_BIN_RETURN_REMINDER_TIME,
@@ -34,7 +36,8 @@ from .const import (
     CONF_ZONA,
     DEFAULT_BIN_REMINDER_TIME,
     DEFAULT_BIN_RESET_DAYS,
-    DEFAULT_BIN_TYPES,
+    DEFAULT_BIN_OUT_TYPES,
+    DEFAULT_BIN_RETURN_TYPES,
     DEFAULT_BIN_RETURN_REMINDER_TIME,
     DEFAULT_CALENDARIO,
     DEFAULT_COMUNE,
@@ -58,7 +61,7 @@ PLATFORMS = [
 ]
 
 CARD_URL = "/serit_rifiuti/serit-rifiuti-card.js"
-CARD_VERSION = "1.4.3"
+CARD_VERSION = "1.4.4"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -111,7 +114,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         pdf_url,
         entry.entry_id,
         bin_reset_days=bin_reset_days,
-        bin_types=_entry_option(entry, CONF_BIN_TYPES, DEFAULT_BIN_TYPES),
+        # Migrazione: la vecchia lista unica vale per entrambe le
+        # direzioni finche' le nuove opzioni non vengono salvate.
+        bin_out_types=_entry_option(
+            entry,
+            CONF_BIN_OUT_TYPES,
+            _entry_option(entry, CONF_BIN_TYPES, DEFAULT_BIN_OUT_TYPES),
+        ),
+        bin_return_types=_entry_option(
+            entry,
+            CONF_BIN_RETURN_TYPES,
+            _entry_option(entry, CONF_BIN_TYPES, DEFAULT_BIN_RETURN_TYPES),
+        ),
     )
     await coordinator.async_load_cache()
     await coordinator.async_config_entry_first_refresh()

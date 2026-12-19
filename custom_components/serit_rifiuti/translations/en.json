@@ -73,9 +73,10 @@
       },
       "bidone": {
         "title": "Bin confirmation",
-        "description": "Choose which waste types need out/in bin confirmation: the bin card controls and reminders only apply to these types. Default: residual, organic and glass; paper, plastic, cans and green waste are excluded until selected. Optional reminders when the bin is not confirmed; no recipients means no messages.",
+        "description": "Choose separately which waste types need out confirmation and which need return confirmation the next day. Default out: all types (including bags and bundles); default return: residual, organic and glass. An out-only type never creates a return state, button or reminder. Optional reminders when not confirmed; no recipients means no messages.",
         "data": {
-          "bin_types": "Waste types needing bin confirmation",
+          "bin_out_types": "Waste types to confirm out",
+          "bin_return_types": "Waste types to confirm returned (next day)",
           "bin_reminder_enabled": "Bin-out reminder (evening before)",
           "bin_reminder_time": "Bin-out reminder time",
           "bin_return_reminder_enabled": "Bin-return reminder",

@@ -96,25 +96,27 @@ la sera prima (o la mattina del ritiro) è `da_confermare`, con
 `button.bidone_segna_rientrato` lo chiude come `rientrato`.
 `button.bidone_annulla_conferma` annulla una conferma sbagliata.
 
-Da **Configura → Conferma bidone** si scelgono i **tipi con bidone
-da confermare**: card, pulsanti, servizi e promemoria bidone si
-attivano solo per quei tipi (nei giorni misti la chip nomina il tipo
-con bidone, es. *Bidone 🍌 Umido da confermare fuori*). Default
-sensato: **secco, umido e vetro**; carta, plastica, lattine e verde
-sono esclusi finché non vengono selezionati. La selezione si può
-ridurre a un solo tipo (es. solo umido) o svuotare del tutto per
-disattivare la conferma. La notifica serale generale resta per
-tutti i tipi raccolti.
+Da **Configura → Conferma bidone** si scelgono separatamente i
+**tipi da confermare fuori** e i **tipi da confermare rientro il
+giorno dopo**. Default fuori: **tutti i tipi** (anche sacchetti e
+fasci); default rientro: **secco, umido e vetro**. Un tipo solo-fuori,
+per esempio un sacchetto di plastica, non genera stato, pulsante o
+promemoria di rientro: il giorno dopo non c'è nulla da ritirare.
+Entrambe le selezioni si possono ridurre o svuotare del tutto.
+Esempio: fuori tutti, rientro solo umido. La notifica serale generale
+resta per tutti i tipi raccolti. Le configurazioni precedenti con una
+sola lista la usano per entrambe le direzioni finché non vengono
+salvate le nuove opzioni.
 
 - **Reset automatico**: una raccolta mai confermata si azzera il
   giorno dopo; un bidone fuori mai rientrato resta da rientrare per
   i giorni di grazia configurati (predefinito 2), poi si azzera da
   solo senza bloccare i cicli successivi.
 - **Promemoria opzionali** da **Configura → Conferma bidone**:
-  avviso la sera prima se il bidone non risulta fuori entro l'orario
+  avviso la sera prima se la raccolta non risulta fuori entro l'orario
   scelto (proposto 21:30, con recupero una volta la mattina del
   ritiro se Home Assistant era spento) e avviso il giorno del ritiro
-  se non risulta rientrato entro l'orario scelto (proposto 19:00,
+  se il bidone da rientrare non risulta rientrato entro l'orario scelto (proposto 19:00,
   ripetuto una volta al giorno finché resta fuori). Disattivati e
   **senza destinatari di default**: vanno attivati e i destinatari
   `notify.*` scelti esplicitamente.

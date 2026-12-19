@@ -237,3 +237,68 @@ def test_bin_types_filtering():
     state = relevant_state({}, collections, dt.date(2026, 12, 23))
     assert state["stato"] == "da_confermare"
     assert state["rifiuti_bidone"] == ["vetro"]
+
+
+def test_split_out_and_return_types():
+    # Configurazione Luca: fuori tutti, rientro solo umido.
+    collections = {
+        dt.date(2026, 12, 21): ["plastica"],
+        dt.date(2026, 12, 22): ["umido", "plastica"],
+    }
+    kwargs = dict(
+        out_types=["secco", "umido", "carta", "plastica", "lattine", "vetro", "verde"],
+        return_types=["umido"],
+    )
+    # Sacchetto plastica: conferma fuori, nessun rientro.
+    state = relevant_state({}, collections, dt.date(2026, 12, 20), **kwargs)
+    assert state["stato"] == "da_confermare"
+    assert state["rifiuti_fuori"] == ["plastica"]
+    assert state["rifiuti_rientro"] == []
+    records, date = apply_out(
+        {}, collections, dt.date(2026, 12, 20), NOW, **kwargs
+    )
+    assert date == dt.date(2026, 12, 21)
+    # Giorno dopo: nessuna azione rientro per plastica; tocca fuori umido.
+    state = relevant_state(records, collections, dt.date(2026, 12, 21), **kwargs)
+    assert state["data"] == dt.date(2026, 12, 22)
+    assert state["azione"] == "porta_fuori"
+    assert state["rifiuti_fuori"] == ["umido", "plastica"]
+    assert state["rifiuti_rientro"] == ["umido"]
+    # Nessun promemoria rientro per il sacchetto, anche se attivo.
+    due = reminders_due(
+        records, collections, dt.datetime(2026, 12, 21, 19, 30),
+        out_enabled=False, out_time=dt.time(21, 30),
+        in_enabled=True, in_time=dt.time(19, 0), **kwargs,
+    )
+    assert due == []
+    # Segna rientrato non chiude un tipo solo-fuori.
+    records2, date2 = apply_in(
+        records, collections, dt.date(2026, 12, 21), NOW, **kwargs
+    )
+    assert date2 is None and records2 == records
+    # Reset il giorno dopo per solo-fuori.
+    expired, changed = expire_records(
+        records, dt.date(2026, 12, 22), 2,
+        collections=collections, return_types=["umido"],
+    )
+    assert changed and expired == {}
+    # Promemoria fuori misto nomina tutti, rientro solo umido.
+    due = reminders_due(
+        {}, collections, dt.datetime(2026, 12, 21, 21, 45),
+        out_enabled=True, out_time=dt.time(21, 30),
+        in_enabled=True, in_time=dt.time(19, 0), **kwargs,
+    )
+    assert [(d["tipo"], d["rifiuti"]) for d in due] == [
+        ("fuori", ["umido", "plastica"])
+    ]
+    records, _ = apply_out(
+        records, collections, dt.date(2026, 12, 21), NOW, **kwargs
+    )
+    due = reminders_due(
+        records, collections, dt.datetime(2026, 12, 22, 19, 30),
+        out_enabled=True, out_time=dt.time(21, 30),
+        in_enabled=True, in_time=dt.time(19, 0), **kwargs,
+    )
+    assert [(d["tipo"], d["rifiuti"]) for d in due] == [
+        ("rientro", ["umido"])
+    ]

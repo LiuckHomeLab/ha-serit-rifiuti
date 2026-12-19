@@ -260,17 +260,24 @@ class SeritRifiutiCard extends HTMLElement {
           main = `Raccolta di ${dataBreve(dataRaccolta)}: ${elencoTipi(tipi)}`;
         }
       }
-      const tipiBidone = attrs.rifiuti_bidone || tipi;
-      const elencoBidone = tipiBidone.length
-        ? ` ${elencoTipi(tipiBidone)}`
+      const tipiFuori = attrs.rifiuti_fuori || attrs.rifiuti_bidone || tipi;
+      const tipiRientro = attrs.rifiuti_rientro || [];
+      const azione = attrs.azione_richiesta || "";
+      const elencoFuori = tipiFuori.length ? ` ${elencoTipi(tipiFuori)}` : "";
+      const elencoRientro = tipiRientro.length
+        ? ` ${elencoTipi(tipiRientro)}`
         : "";
       if (statoBidone === "da_confermare") {
-        chip = `<span class="chip warn">Bidone${escapeHtml(
-          elencoBidone
-        )} da confermare fuori</span>`;
+        chip = `<span class="chip warn">Da portare fuori:${escapeHtml(
+          elencoFuori
+        )}</span>`;
         azioni = ["fuori"];
       } else {
-        let testo = `Bidone${elencoBidone} fuori`;
+        // Solo-fuori (sacchetto/fascio): nessun rientro da chiedere.
+        const daRientrare = azione === "riporta_dentro" && tipiRientro.length;
+        let testo = daRientrare
+          ? `Bidone${elencoRientro} fuori · da rientrare`
+          : `Fuori confermato:${elencoFuori}`;
         const fuoriIl = attrs.fuori_il ? new Date(attrs.fuori_il) : null;
         if (fuoriIl && !Number.isNaN(fuoriIl.getTime())) {
           const ora = fuoriIl.toLocaleTimeString("it-IT", {
@@ -281,16 +288,19 @@ class SeritRifiutiCard extends HTMLElement {
           ieri.setDate(ieri.getDate() - 1);
           testo =
             isoLocale(fuoriIl) === oggiIso || isoLocale(fuoriIl) === isoLocale(ieri)
-              ? `Bidone${elencoBidone} fuori dalle ${ora}`
-              : `Bidone${elencoBidone} fuori da ${dataBreve(
-                  isoLocale(fuoriIl)
-                )} ${ora}`;
+              ? `${testo} dalle ${ora}`
+              : `${testo} da ${dataBreve(isoLocale(fuoriIl))} ${ora}`;
         }
         chip = `<span class="chip ok">${escapeHtml(testo)}</span>`;
-        azioni = ["rientrato", "annulla"];
+        azioni = daRientrare ? ["rientrato", "annulla"] : ["annulla"];
       }
     } else if (statoBidone === "rientrato") {
-      chip = `<span class="chip done">Bidone rientrato</span>`;
+      const attrs = bidoneObj.attributes || {};
+      chip = `<span class="chip done">${
+        (attrs.rifiuti_rientro || []).length
+          ? "Bidone rientrato"
+          : "Fuori confermato"
+      }</span>`;
     }
     this._hasActions = azioni.length > 0;
 

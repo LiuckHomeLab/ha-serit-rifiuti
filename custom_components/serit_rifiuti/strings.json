@@ -73,9 +73,10 @@
       },
       "bidone": {
         "title": "Conferma bidone",
-        "description": "Scegli per quali rifiuti serve confermare bidone fuori e rientro: card e promemoria bidone compaiono solo per questi tipi. Default: secco, umido e vetro; carta, plastica, lattine e verde sono esclusi finché non li selezioni. Promemoria opzionali se il bidone non risulta confermato; senza destinatari nessun invio.",
+        "description": "Scegli separatamente per quali rifiuti confermare il fuori e per quali il rientro il giorno dopo. Default fuori: tutti i tipi (anche sacchetti e fasci); default rientro: secco, umido e vetro. Un tipo solo-fuori non genera stato, pulsante o promemoria di rientro. Promemoria opzionali se non risulta confermato; senza destinatari nessun invio.",
         "data": {
-          "bin_types": "Tipi con bidone da confermare",
+          "bin_out_types": "Tipi da confermare fuori",
+          "bin_return_types": "Tipi da confermare rientro (giorno dopo)",
           "bin_reminder_enabled": "Promemoria bidone fuori (sera prima)",
           "bin_reminder_time": "Orario promemoria fuori",
           "bin_return_reminder_enabled": "Promemoria bidone da rientrare",

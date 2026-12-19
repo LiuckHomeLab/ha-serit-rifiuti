@@ -21,6 +21,8 @@ from .const import (
     CONF_BIN_REMINDER_TARGETS,
     CONF_BIN_REMINDER_TIME,
     CONF_BIN_RESET_DAYS,
+    CONF_BIN_OUT_TYPES,
+    CONF_BIN_RETURN_TYPES,
     CONF_BIN_TYPES,
     CONF_BIN_RETURN_REMINDER_ENABLED,
     CONF_BIN_RETURN_REMINDER_TIME,
@@ -34,7 +36,8 @@ from .const import (
     CONF_ZONA,
     DEFAULT_BIN_REMINDER_TIME,
     DEFAULT_BIN_RESET_DAYS,
-    DEFAULT_BIN_TYPES,
+    DEFAULT_BIN_OUT_TYPES,
+    DEFAULT_BIN_RETURN_TYPES,
     DEFAULT_BIN_RETURN_REMINDER_TIME,
     DEFAULT_CALENDARIO,
     DEFAULT_COMUNE,
@@ -108,8 +111,25 @@ def _option_defaults() -> dict[str, Any]:
         CONF_BIN_RETURN_REMINDER_TIME: DEFAULT_BIN_RETURN_REMINDER_TIME,
         CONF_BIN_REMINDER_TARGETS: [],
         CONF_BIN_RESET_DAYS: DEFAULT_BIN_RESET_DAYS,
-        CONF_BIN_TYPES: list(DEFAULT_BIN_TYPES),
+        CONF_BIN_OUT_TYPES: list(DEFAULT_BIN_OUT_TYPES),
+        CONF_BIN_RETURN_TYPES: list(DEFAULT_BIN_RETURN_TYPES),
     }
+
+
+def _types_selector() -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[
+                selector.SelectOptionDict(
+                    value=t,
+                    label=f"{TYPE_ICONS.get(t, '🗑️')} {t.capitalize()}",
+                )
+                for t in WASTE_TYPES
+            ],
+            multiple=True,
+            mode=selector.SelectSelectorMode.LIST,
+        )
+    )
 
 
 def _bin_schema(
@@ -119,26 +139,25 @@ def _bin_schema(
     in_time: str = DEFAULT_BIN_RETURN_REMINDER_TIME,
     targets: list[str] | None = None,
     reset_days: int = DEFAULT_BIN_RESET_DAYS,
-    bin_types: list[str] | None = None,
+    out_types: list[str] | None = None,
+    return_types: list[str] | None = None,
 ) -> vol.Schema:
     return vol.Schema(
         {
             vol.Optional(
-                CONF_BIN_TYPES,
-                default=list(DEFAULT_BIN_TYPES if bin_types is None else bin_types),
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=[
-                        selector.SelectOptionDict(
-                            value=t,
-                            label=f"{TYPE_ICONS.get(t, '🗑️')} {t.capitalize()}",
-                        )
-                        for t in WASTE_TYPES
-                    ],
-                    multiple=True,
-                    mode=selector.SelectSelectorMode.LIST,
-                )
-            ),
+                CONF_BIN_OUT_TYPES,
+                default=list(
+                    DEFAULT_BIN_OUT_TYPES if out_types is None else out_types
+                ),
+            ): _types_selector(),
+            vol.Optional(
+                CONF_BIN_RETURN_TYPES,
+                default=list(
+                    DEFAULT_BIN_RETURN_TYPES
+                    if return_types is None
+                    else return_types
+                ),
+            ): _types_selector(),
             vol.Required(CONF_BIN_REMINDER_ENABLED, default=out_enabled): (
                 selector.BooleanSelector()
             ),
@@ -329,10 +348,16 @@ class _SeritFlowMixin:
             CONF_BIN_RESET_DAYS: int(
                 user_input.get(CONF_BIN_RESET_DAYS, DEFAULT_BIN_RESET_DAYS)
             ),
-            # Selezione vuota resta vuota: nessuna conferma bidone.
-            CONF_BIN_TYPES: [
+            # Selezioni vuote restano vuote: nessuna conferma in
+            # quella direzione.
+            CONF_BIN_OUT_TYPES: [
                 t
-                for t in user_input.get(CONF_BIN_TYPES, [])
+                for t in user_input.get(CONF_BIN_OUT_TYPES, [])
+                if t in WASTE_TYPES
+            ],
+            CONF_BIN_RETURN_TYPES: [
+                t
+                for t in user_input.get(CONF_BIN_RETURN_TYPES, [])
                 if t in WASTE_TYPES
             ],
         }
@@ -548,8 +573,23 @@ class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
                 ),
                 form_value(
                     user_input,
-                    CONF_BIN_TYPES,
-                    self._current(CONF_BIN_TYPES, list(DEFAULT_BIN_TYPES)),
+                    CONF_BIN_OUT_TYPES,
+                    self._current(
+                        CONF_BIN_OUT_TYPES,
+                        self._current(
+                            CONF_BIN_TYPES, list(DEFAULT_BIN_OUT_TYPES)
+                        ),
+                    ),
+                ),
+                form_value(
+                    user_input,
+                    CONF_BIN_RETURN_TYPES,
+                    self._current(
+                        CONF_BIN_RETURN_TYPES,
+                        self._current(
+                            CONF_BIN_TYPES, list(DEFAULT_BIN_RETURN_TYPES)
+                        ),
+                    ),
                 ),
             ),
             errors=errors,
