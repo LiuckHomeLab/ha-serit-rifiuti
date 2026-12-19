@@ -16,6 +16,13 @@ from homeassistant.util import dt as dt_util
 
 from .catalog import CALENDARI_URL, Calendario, parse_catalog
 from .const import (
+    ALL_OPTION_KEYS,
+    CONF_BIN_REMINDER_ENABLED,
+    CONF_BIN_REMINDER_TARGETS,
+    CONF_BIN_REMINDER_TIME,
+    CONF_BIN_RESET_DAYS,
+    CONF_BIN_RETURN_REMINDER_ENABLED,
+    CONF_BIN_RETURN_REMINDER_TIME,
     CONF_CALENDARIO,
     CONF_COMUNE,
     CONF_NOTIFY_ENABLED,
@@ -24,13 +31,16 @@ from .const import (
     CONF_NOTIFY_WHEN_EMPTY,
     CONF_PDF_URL,
     CONF_ZONA,
+    DEFAULT_BIN_REMINDER_TIME,
+    DEFAULT_BIN_RESET_DAYS,
+    DEFAULT_BIN_RETURN_REMINDER_TIME,
     DEFAULT_CALENDARIO,
     DEFAULT_COMUNE,
     DEFAULT_NOTIFY_TIME,
     DEFAULT_ZONA,
     DOMAIN,
 )
-from .events import effective_option, normalize_notify_time, preserved_calendar_options
+from .events import effective_option, normalize_notify_time, preserved_options
 from .parser import ZONA_UNICA, parse_pdf, year_from_url, zones_in
 
 _LOGGER = logging.getLogger(__name__)
@@ -69,6 +79,77 @@ def _notify_error(user_input: dict[str, Any]) -> str | None:
         CONF_NOTIFY_TARGETS
     ):
         return "notify_targets_required"
+    return None
+
+
+def _option_defaults() -> dict[str, Any]:
+    """Default di tutte le chiavi: nessun destinatario personale."""
+    return {
+        CONF_CALENDARIO: DEFAULT_CALENDARIO,
+        CONF_COMUNE: DEFAULT_COMUNE,
+        CONF_ZONA: DEFAULT_ZONA,
+        CONF_PDF_URL: "",
+        CONF_NOTIFY_ENABLED: False,
+        CONF_NOTIFY_TIME: DEFAULT_NOTIFY_TIME,
+        CONF_NOTIFY_TARGETS: [],
+        CONF_NOTIFY_WHEN_EMPTY: True,
+        CONF_BIN_REMINDER_ENABLED: False,
+        CONF_BIN_REMINDER_TIME: DEFAULT_BIN_REMINDER_TIME,
+        CONF_BIN_RETURN_REMINDER_ENABLED: False,
+        CONF_BIN_RETURN_REMINDER_TIME: DEFAULT_BIN_RETURN_REMINDER_TIME,
+        CONF_BIN_REMINDER_TARGETS: [],
+        CONF_BIN_RESET_DAYS: DEFAULT_BIN_RESET_DAYS,
+    }
+
+
+def _bin_schema(
+    out_enabled: bool = False,
+    out_time: str = DEFAULT_BIN_REMINDER_TIME,
+    in_enabled: bool = False,
+    in_time: str = DEFAULT_BIN_RETURN_REMINDER_TIME,
+    targets: list[str] | None = None,
+    reset_days: int = DEFAULT_BIN_RESET_DAYS,
+) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_BIN_REMINDER_ENABLED, default=out_enabled): (
+                selector.BooleanSelector()
+            ),
+            vol.Required(CONF_BIN_REMINDER_TIME, default=out_time): (
+                selector.TimeSelector()
+            ),
+            vol.Required(
+                CONF_BIN_RETURN_REMINDER_ENABLED, default=in_enabled
+            ): selector.BooleanSelector(),
+            vol.Required(CONF_BIN_RETURN_REMINDER_TIME, default=in_time): (
+                selector.TimeSelector()
+            ),
+            vol.Optional(CONF_BIN_REMINDER_TARGETS, default=targets or []): (
+                selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="notify", multiple=True)
+                )
+            ),
+            vol.Required(CONF_BIN_RESET_DAYS, default=reset_days): (
+                selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=0,
+                        max=7,
+                        step=1,
+                        mode=selector.NumberSelectorMode.BOX,
+                        unit_of_measurement="giorni",
+                    )
+                )
+            ),
+        }
+    )
+
+
+def _bin_error(user_input: dict[str, Any]) -> str | None:
+    if (
+        user_input.get(CONF_BIN_REMINDER_ENABLED)
+        or user_input.get(CONF_BIN_RETURN_REMINDER_ENABLED)
+    ) and not user_input.get(CONF_BIN_REMINDER_TARGETS):
+        return "bin_targets_required"
     return None
 
 
@@ -202,6 +283,27 @@ class _SeritFlowMixin:
             CONF_NOTIFY_WHEN_EMPTY: user_input[CONF_NOTIFY_WHEN_EMPTY],
         }
 
+    def _bin_data(self, user_input: dict[str, Any]) -> dict[str, Any]:
+        return {
+            CONF_BIN_REMINDER_ENABLED: user_input[CONF_BIN_REMINDER_ENABLED],
+            CONF_BIN_REMINDER_TIME: normalize_notify_time(
+                user_input[CONF_BIN_REMINDER_TIME], DEFAULT_BIN_REMINDER_TIME
+            ),
+            CONF_BIN_RETURN_REMINDER_ENABLED: user_input[
+                CONF_BIN_RETURN_REMINDER_ENABLED
+            ],
+            CONF_BIN_RETURN_REMINDER_TIME: normalize_notify_time(
+                user_input[CONF_BIN_RETURN_REMINDER_TIME],
+                DEFAULT_BIN_RETURN_REMINDER_TIME,
+            ),
+            CONF_BIN_REMINDER_TARGETS: user_input.get(
+                CONF_BIN_REMINDER_TARGETS, []
+            ),
+            CONF_BIN_RESET_DAYS: int(
+                user_input.get(CONF_BIN_RESET_DAYS, DEFAULT_BIN_RESET_DAYS)
+            ),
+        }
+
     def _title(self) -> str:
         zona = self._data.get(CONF_ZONA, ZONA_UNICA)
         if zona == ZONA_UNICA:
@@ -287,8 +389,16 @@ class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
         # Menu: l'orario promemoria si cambia da solo, senza riscaricare
         # il PDF; calendario/zona restano un percorso separato.
         return self.async_show_menu(
-            step_id="init", menu_options=["notify", "calendario"]
+            step_id="init", menu_options=["notify", "bidone", "calendario"]
         )
+
+    def _merged(self, section: dict[str, Any]) -> dict[str, Any]:
+        """Salva una sezione conservando tutte le altre, anche svuotate."""
+        current = {**self._entry.data, **self._entry.options}
+        merged = preserved_options(current, _option_defaults(), ALL_OPTION_KEYS)
+        merged.update(self._data)  # calendario/zona se appena scelti
+        merged.update(section)
+        return merged
 
     async def async_step_calendario(
         self, user_input: dict[str, Any] | None = None
@@ -313,21 +423,11 @@ class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
         if user_input is not None:
             error = _notify_error(user_input)
             if error is None:
-                if not self._data:
-                    # Arrivo diretto dal menu: conserva calendario, comune,
-                    # zona e URL correnti (anche se svuotati).
-                    current = {**self._entry.data, **self._entry.options}
-                    self._data = preserved_calendar_options(
-                        current,
-                        {
-                            CONF_CALENDARIO: DEFAULT_CALENDARIO,
-                            CONF_COMUNE: DEFAULT_COMUNE,
-                            CONF_ZONA: DEFAULT_ZONA,
-                            CONF_PDF_URL: "",
-                        },
-                    )
-                self._data.update(self._notify_data(user_input))
-                return self.async_create_entry(title="", data=self._data)
+                # Conserva calendario/zona e conferma bidone correnti
+                # (anche se svuotati): cambia solo la notifica serale.
+                return self.async_create_entry(
+                    title="", data=self._merged(self._notify_data(user_input))
+                )
             errors["base"] = error
         return self.async_show_form(
             step_id="notify",
@@ -336,6 +436,36 @@ class SeritRifiutiOptionsFlow(_SeritFlowMixin, config_entries.OptionsFlow):
                 self._current(CONF_NOTIFY_TIME, DEFAULT_NOTIFY_TIME),
                 self._current(CONF_NOTIFY_TARGETS, []),
                 self._current(CONF_NOTIFY_WHEN_EMPTY, True),
+            ),
+            errors=errors,
+        )
+
+
+    async def async_step_bidone(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            error = _bin_error(user_input)
+            if error is None:
+                return self.async_create_entry(
+                    title="", data=self._merged(self._bin_data(user_input))
+                )
+            errors["base"] = error
+        return self.async_show_form(
+            step_id="bidone",
+            data_schema=_bin_schema(
+                self._current(CONF_BIN_REMINDER_ENABLED, False),
+                self._current(
+                    CONF_BIN_REMINDER_TIME, DEFAULT_BIN_REMINDER_TIME
+                ),
+                self._current(CONF_BIN_RETURN_REMINDER_ENABLED, False),
+                self._current(
+                    CONF_BIN_RETURN_REMINDER_TIME,
+                    DEFAULT_BIN_RETURN_REMINDER_TIME,
+                ),
+                self._current(CONF_BIN_REMINDER_TARGETS, []),
+                self._current(CONF_BIN_RESET_DAYS, DEFAULT_BIN_RESET_DAYS),
             ),
             errors=errors,
         )

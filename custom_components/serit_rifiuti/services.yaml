@@ -1,0 +1,65 @@
+esporta_calendario_ics:
+  name: Esporta calendario ICS
+  description: >-
+    Genera il calendario delle raccolte in formato ICS (eventi giornalieri
+    con tipi di rifiuto, comune e zona) e lo restituisce come risposta.
+    In alternativa si scarica dall'endpoint autenticato
+    /api/serit_rifiuti/<entry_id>/calendario.ics.
+  fields:
+    entry_id:
+      name: ID configurazione
+      description: Solo con più configurazioni Serit Rifiuti.
+      required: false
+      selector:
+        text:
+    giorni_passati:
+      name: Giorni passati
+      description: Quanti giorni già trascorsi includere.
+      required: false
+      default: 30
+      selector:
+        number:
+          min: 0
+          max: 365
+    giorni_futuri:
+      name: Giorni futuri
+      description: Quanti giorni futuri includere.
+      required: false
+      default: 400
+      selector:
+        number:
+          min: 1
+          max: 730
+
+segna_bidone_fuori:
+  name: Segna bidone fuori
+  description: Conferma che il bidone della prossima raccolta è stato portato fuori.
+  fields:
+    entry_id:
+      name: ID configurazione
+      description: Solo con più configurazioni Serit Rifiuti.
+      required: false
+      selector:
+        text:
+
+segna_bidone_rientrato:
+  name: Segna bidone rientrato
+  description: Conferma che il bidone è stato riportato dentro dopo il ritiro.
+  fields:
+    entry_id:
+      name: ID configurazione
+      description: Solo con più configurazioni Serit Rifiuti.
+      required: false
+      selector:
+        text:
+
+annulla_conferma_bidone:
+  name: Annulla conferma bidone
+  description: Annulla la conferma fuori/rientrato della raccolta corrente.
+  fields:
+    entry_id:
+      name: ID configurazione
+      description: Solo con più configurazioni Serit Rifiuti.
+      required: false
+      selector:
+        text:

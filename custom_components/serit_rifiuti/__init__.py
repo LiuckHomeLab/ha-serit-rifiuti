@@ -10,9 +10,19 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.event import (
+    async_track_time_change,
+    async_track_time_interval,
+)
+from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_BIN_REMINDER_ENABLED,
+    CONF_BIN_REMINDER_TARGETS,
+    CONF_BIN_REMINDER_TIME,
+    CONF_BIN_RESET_DAYS,
+    CONF_BIN_RETURN_REMINDER_ENABLED,
+    CONF_BIN_RETURN_REMINDER_TIME,
     CONF_CALENDARIO,
     CONF_COMUNE,
     CONF_NOTIFY_ENABLED,
@@ -21,6 +31,9 @@ from .const import (
     CONF_NOTIFY_WHEN_EMPTY,
     CONF_PDF_URL,
     CONF_ZONA,
+    DEFAULT_BIN_REMINDER_TIME,
+    DEFAULT_BIN_RESET_DAYS,
+    DEFAULT_BIN_RETURN_REMINDER_TIME,
     DEFAULT_CALENDARIO,
     DEFAULT_COMUNE,
     DEFAULT_NOTIFY_TIME,
@@ -29,20 +42,33 @@ from .const import (
 )
 from .coordinator import SeritRifiutiCoordinator
 from .events import effective_option, parse_notify_time
-from .notification import async_send_notification
+from .notification import async_send_bin_reminder, async_send_notification
+from .services import async_register_services
+from .views import async_register_views
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.BUTTON]
+PLATFORMS = [
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.CALENDAR,
+    Platform.BUTTON,
+]
 
 CARD_URL = "/serit_rifiuti/serit-rifiuti-card.js"
-CARD_VERSION = "1.3.6"
+CARD_VERSION = "1.4.0"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Registra la card Lovelace inclusa nell'integrazione."""
+    async_register_services(hass)
+    if "http" in hass.config.components:
+        try:
+            async_register_views(hass)
+        except Exception:  # noqa: BLE001 - export ICS opzionale
+            _LOGGER.exception("Registrazione endpoint ICS Serit Rifiuti fallita")
     if "frontend" in hass.config.components and "http" in hass.config.components:
         try:
             from homeassistant.components.frontend import add_extra_js_url
@@ -69,8 +95,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     comune = _entry_option(entry, CONF_COMUNE, DEFAULT_COMUNE)
     zona = _entry_option(entry, CONF_ZONA, DEFAULT_ZONA)
     pdf_url = _entry_option(entry, CONF_PDF_URL, None)
+    try:
+        bin_reset_days = int(
+            _entry_option(entry, CONF_BIN_RESET_DAYS, DEFAULT_BIN_RESET_DAYS)
+        )
+    except (TypeError, ValueError):
+        bin_reset_days = DEFAULT_BIN_RESET_DAYS
     coordinator = SeritRifiutiCoordinator(
-        hass, calendario, comune, zona, pdf_url, entry.entry_id
+        hass,
+        calendario,
+        comune,
+        zona,
+        pdf_url,
+        entry.entry_id,
+        bin_reset_days=bin_reset_days,
     )
     await coordinator.async_load_cache()
     await coordinator.async_config_entry_first_refresh()
@@ -106,6 +144,58 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 second=notify_time.second,
             )
         )
+
+    # Conferma bidone: reset automatico a raccolta conclusa e
+    # promemoria opzionali se non confermato entro l'orario scelto.
+    # Controllo ogni 5 minuti (e subito all'avvio): copre anche il
+    # riavvio di HA dopo l'orario, senza duplicati grazie ai flag
+    # di invio persistiti. Destinatari vuoti di default.
+    bin_targets = _entry_option(entry, CONF_BIN_REMINDER_TARGETS, [])
+    bin_out_enabled = bool(
+        _entry_option(entry, CONF_BIN_REMINDER_ENABLED, False)
+    )
+    bin_in_enabled = bool(
+        _entry_option(entry, CONF_BIN_RETURN_REMINDER_ENABLED, False)
+    )
+    bin_out_time = parse_notify_time(
+        _entry_option(
+            entry, CONF_BIN_REMINDER_TIME, DEFAULT_BIN_REMINDER_TIME
+        ),
+        DEFAULT_BIN_REMINDER_TIME,
+    )
+    bin_in_time = parse_notify_time(
+        _entry_option(
+            entry,
+            CONF_BIN_RETURN_REMINDER_TIME,
+            DEFAULT_BIN_RETURN_REMINDER_TIME,
+        ),
+        DEFAULT_BIN_RETURN_REMINDER_TIME,
+    )
+
+    async def _async_bin_check(_now: datetime.datetime | None = None) -> None:
+        await coordinator.async_expire_bin_records()
+        if not (bin_out_enabled or bin_in_enabled) or not bin_targets:
+            return
+        for reminder in coordinator.bin_reminders_due(
+            dt_util.now(),
+            out_enabled=bin_out_enabled,
+            out_time=bin_out_time,
+            in_enabled=bin_in_enabled,
+            in_time=bin_in_time,
+        ):
+            if await async_send_bin_reminder(
+                hass, coordinator, bin_targets, reminder
+            ):
+                await coordinator.async_mark_bin_reminder_sent(
+                    reminder["tipo"], reminder["data"]
+                )
+
+    entry.async_on_unload(
+        async_track_time_interval(
+            hass, _async_bin_check, datetime.timedelta(minutes=5)
+        )
+    )
+    hass.async_create_task(_async_bin_check())
     return True
 
 

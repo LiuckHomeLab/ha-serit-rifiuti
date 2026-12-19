@@ -42,6 +42,7 @@
         "title": "Serit Rifiuti",
         "menu_options": {
           "notify": "Notifica serale (orario e destinatari)",
+          "bidone": "Conferma bidone (promemoria fuori/rientro)",
           "calendario": "Calendario e zona"
         }
       },
@@ -69,13 +70,79 @@
           "notify_targets": "Destinatari",
           "notify_when_empty": "Avvisa anche se domani non c'e' ritiro"
         }
+      },
+      "bidone": {
+        "title": "Conferma bidone",
+        "description": "Promemoria opzionali se il bidone non risulta confermato: la sera prima se non è fuori, il giorno del ritiro se non è rientrato. Senza destinatari nessun invio. Lo stato si segna con i pulsanti Bidone o i servizi segna_bidone_fuori/rientrato e si azzera da solo a raccolta conclusa.",
+        "data": {
+          "bin_reminder_enabled": "Promemoria bidone fuori (sera prima)",
+          "bin_reminder_time": "Orario promemoria fuori",
+          "bin_return_reminder_enabled": "Promemoria bidone da rientrare",
+          "bin_return_reminder_time": "Orario promemoria rientro",
+          "bin_reminder_targets": "Destinatari",
+          "bin_reset_days": "Reset automatico dopo (giorni dal ritiro)"
+        }
       }
+    },
+    "error": {
+      "notify_targets_required": "Scegli almeno un destinatario per la notifica, oppure disattivala.",
+      "bin_targets_required": "Scegli almeno un destinatario per i promemoria bidone, oppure disattivali."
     }
   },
   "issues": {
     "calendario_non_leggibile": {
       "title": "Calendario Serit non leggibile",
       "description": "Il calendario {calendario} non si riesce più a leggere ({errore}). Il formato del PDF potrebbe essere cambiato: serve un aggiornamento dell'integrazione. Nel frattempo vengono usati i dati in cache, se presenti."
+    }
+  },
+  "services": {
+    "esporta_calendario_ics": {
+      "name": "Esporta calendario ICS",
+      "description": "Genera il calendario delle raccolte in formato ICS e lo restituisce come risposta.",
+      "fields": {
+        "entry_id": {
+          "name": "ID configurazione",
+          "description": "Solo con più configurazioni Serit Rifiuti."
+        },
+        "giorni_passati": {
+          "name": "Giorni passati",
+          "description": "Quanti giorni già trascorsi includere."
+        },
+        "giorni_futuri": {
+          "name": "Giorni futuri",
+          "description": "Quanti giorni futuri includere."
+        }
+      }
+    },
+    "segna_bidone_fuori": {
+      "name": "Segna bidone fuori",
+      "description": "Conferma che il bidone della prossima raccolta è stato portato fuori.",
+      "fields": {
+        "entry_id": {
+          "name": "ID configurazione",
+          "description": "Solo con più configurazioni Serit Rifiuti."
+        }
+      }
+    },
+    "segna_bidone_rientrato": {
+      "name": "Segna bidone rientrato",
+      "description": "Conferma che il bidone è stato riportato dentro dopo il ritiro.",
+      "fields": {
+        "entry_id": {
+          "name": "ID configurazione",
+          "description": "Solo con più configurazioni Serit Rifiuti."
+        }
+      }
+    },
+    "annulla_conferma_bidone": {
+      "name": "Annulla conferma bidone",
+      "description": "Annulla la conferma fuori/rientrato della raccolta corrente.",
+      "fields": {
+        "entry_id": {
+          "name": "ID configurazione",
+          "description": "Solo con più configurazioni Serit Rifiuti."
+        }
+      }
     }
   }
 }

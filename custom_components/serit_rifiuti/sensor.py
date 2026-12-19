@@ -14,6 +14,12 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
+from .confirmation import (
+    STATUS_DA_CONFERMARE,
+    STATUS_FUORI,
+    STATUS_NESSUNA,
+    STATUS_RIENTRATO,
+)
 from .const import DOMAIN
 from .coordinator import SeritRifiutiCoordinator
 
@@ -29,6 +35,7 @@ async def async_setup_entry(
             RifiutiGiornoSensor(coordinator, entry, offset=0),
             RifiutiGiornoSensor(coordinator, entry, offset=1),
             ProssimaRaccoltaSensor(coordinator, entry),
+            BidoneSensor(coordinator, entry),
         ]
     )
 
@@ -143,5 +150,67 @@ class ProssimaRaccoltaSensor(SeritRifiutiSensorBase):
         return {
             "rifiuti": types,
             "giorni": (date - dt_util.now().date()).days,
+            "zona": self.coordinator.zona,
+        }
+
+
+class BidoneSensor(SeritRifiutiSensorBase):
+    """Stato conferma bidone: da_confermare/fuori/rientrato/nessuna_raccolta.
+
+    Attributi con data e tipi della raccolta corrente, azione richiesta
+    (porta_fuori/riporta_dentro/nessuna), orari di conferma e prossima
+    raccolta. Si aggiorna a mezzanotte e a ogni conferma/reset.
+    """
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = [
+        STATUS_DA_CONFERMARE,
+        STATUS_FUORI,
+        STATUS_RIENTRATO,
+        STATUS_NESSUNA,
+    ]
+    _attr_native_unit_of_measurement = None
+
+    def __init__(
+        self, coordinator: SeritRifiutiCoordinator, entry: ConfigEntry
+    ) -> None:
+        super().__init__(coordinator, entry)
+        self._attr_name = "Bidone raccolta"
+        self._attr_suggested_object_id = "bidone_raccolta"
+        self._attr_unique_id = f"{entry.entry_id}_bidone"
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.bin_state()["stato"]
+
+    @property
+    def icon(self) -> str:
+        return (
+            "mdi:trash-can"
+            if self.native_value == STATUS_FUORI
+            else "mdi:trash-can-outline"
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        state = self.coordinator.bin_state()
+        date = state["data"]
+        record = (
+            self.coordinator.bin_records.get(date.isoformat(), {})
+            if date
+            else {}
+        )
+        prossima = state["prossima_data"]
+        return {
+            "data_raccolta": date.isoformat() if date else None,
+            "rifiuti": state["rifiuti"],
+            "azione_richiesta": state["azione"],
+            "fuori_il": record.get("fuori_il"),
+            "rientrato_il": record.get("rientrato_il"),
+            "prossima_raccolta": (
+                prossima.isoformat() if prossima else None
+            ),
+            "prossima_rifiuti": state["prossima_rifiuti"],
+            "comune": self.coordinator.comune,
             "zona": self.coordinator.zona,
         }

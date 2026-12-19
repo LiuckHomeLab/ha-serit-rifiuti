@@ -10,8 +10,40 @@ CONF_NOTIFY_ENABLED = "notify_enabled"
 CONF_NOTIFY_TIME = "notify_time"
 CONF_NOTIFY_TARGETS = "notify_targets"
 CONF_NOTIFY_WHEN_EMPTY = "notify_when_empty"
+CONF_BIN_REMINDER_ENABLED = "bin_reminder_enabled"
+CONF_BIN_REMINDER_TIME = "bin_reminder_time"
+CONF_BIN_RETURN_REMINDER_ENABLED = "bin_return_reminder_enabled"
+CONF_BIN_RETURN_REMINDER_TIME = "bin_return_reminder_time"
+CONF_BIN_REMINDER_TARGETS = "bin_reminder_targets"
+CONF_BIN_RESET_DAYS = "bin_reset_days"
 
 DEFAULT_NOTIFY_TIME = "20:00:00"
+# Promemoria bidone: disattivati e senza destinatari di default
+# (nessun default personale); orari proposti nel form opzioni.
+DEFAULT_BIN_REMINDER_TIME = "21:30:00"
+DEFAULT_BIN_RETURN_REMINDER_TIME = "19:00:00"
+# Giorni dopo il ritiro in cui un bidone "fuori" resta da rientrare
+# prima del reset automatico.
+DEFAULT_BIN_RESET_DAYS = 2
+
+# Tutte le chiavi di configurazione/opzioni: salvare una sezione delle
+# opzioni conserva le altre, anche se svuotate.
+ALL_OPTION_KEYS = (
+    CONF_CALENDARIO,
+    CONF_COMUNE,
+    CONF_ZONA,
+    CONF_PDF_URL,
+    CONF_NOTIFY_ENABLED,
+    CONF_NOTIFY_TIME,
+    CONF_NOTIFY_TARGETS,
+    CONF_NOTIFY_WHEN_EMPTY,
+    CONF_BIN_REMINDER_ENABLED,
+    CONF_BIN_REMINDER_TIME,
+    CONF_BIN_RETURN_REMINDER_ENABLED,
+    CONF_BIN_RETURN_REMINDER_TIME,
+    CONF_BIN_REMINDER_TARGETS,
+    CONF_BIN_RESET_DAYS,
+)
 
 # Pagina Serit con l'elenco dei calendari annuali: da qui l'integrazione
 # ricava automaticamente il link al PDF dell'anno corrente.

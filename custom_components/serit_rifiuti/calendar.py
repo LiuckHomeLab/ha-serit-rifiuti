@@ -61,6 +61,11 @@ class RaccoltaRifiutiCalendar(
         )
 
     @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        # Endpoint ICS autenticato per scaricare/esportare il calendario.
+        return {"url_export_ics": self.coordinator.ics_path}
+
+    @property
     def event(self) -> CalendarEvent | None:
         nxt = self.coordinator.next_collection(dt_util.now().date())
         if not nxt:

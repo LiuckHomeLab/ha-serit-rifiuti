@@ -21,6 +21,7 @@ from events import (  # noqa: E402
     normalize_notify_time,
     parse_notify_time,
     preserved_calendar_options,
+    preserved_options,
 )
 
 
@@ -79,3 +80,18 @@ def test_preserved_calendar_options():
     assert kept == current  # pdf_url svuotato resta svuotato
     kept = preserved_calendar_options({"zona": "B"}, defaults)
     assert kept["zona"] == "B" and kept["calendario"] == "X"
+
+
+def test_preserved_options_all_sections():
+    # Salvare una sezione conserva le altre, anche svuotate.
+    current = {"notify_targets": [], "bin_reminder_targets": ["notify.a"],
+               "bin_reminder_enabled": True, "pdf_url": ""}
+    defaults = {"notify_targets": ["notify.x"], "bin_reminder_targets": [],
+                "bin_reminder_enabled": False, "pdf_url": "z",
+                "bin_reset_days": 2}
+    kept = preserved_options(current, defaults, tuple(defaults))
+    assert kept["notify_targets"] == []  # svuotato resta svuotato
+    assert kept["bin_reminder_targets"] == ["notify.a"]
+    assert kept["bin_reminder_enabled"] is True
+    assert kept["pdf_url"] == ""
+    assert kept["bin_reset_days"] == 2  # assente: default

@@ -1,4 +1,4 @@
-"""Pulsante per inviare subito la notifica rifiuti (prova)."""
+"""Pulsanti Serit Rifiuti: prova notifica e conferma bidone."""
 
 from __future__ import annotations
 
@@ -25,7 +25,26 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: SeritRifiutiCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([InviaNotificaButton(coordinator, entry)])
+    async_add_entities(
+        [
+            InviaNotificaButton(coordinator, entry),
+            BidoneButton(
+                coordinator, entry, "fuori",
+                "Bidone segna fuori", "bidone_segna_fuori",
+                "mdi:arrow-up-circle-outline",
+            ),
+            BidoneButton(
+                coordinator, entry, "rientrato",
+                "Bidone segna rientrato", "bidone_segna_rientrato",
+                "mdi:arrow-down-circle-outline",
+            ),
+            BidoneButton(
+                coordinator, entry, "annulla",
+                "Bidone annulla conferma", "bidone_annulla_conferma",
+                "mdi:undo-variant",
+            ),
+        ]
+    )
 
 
 class InviaNotificaButton(
@@ -61,3 +80,36 @@ class InviaNotificaButton(
         await async_send_notification(
             self.hass, self.coordinator, targets, when_empty, force=True
         )
+
+
+class BidoneButton(
+    CoordinatorEntity[SeritRifiutiCoordinator], ButtonEntity
+):
+    """Conferma bidone fuori/rientrato (o annulla la conferma)."""
+
+    _attr_has_entity_name = False
+
+    def __init__(
+        self,
+        coordinator: SeritRifiutiCoordinator,
+        entry: ConfigEntry,
+        action: str,
+        name: str,
+        object_id: str,
+        icon: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self._action = action
+        self._attr_name = name
+        self._attr_icon = icon
+        self._attr_suggested_object_id = object_id
+        self._attr_unique_id = f"{entry.entry_id}_{object_id}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=coordinator.device_name,
+            manufacturer="Serit",
+            model="Calendario raccolta rifiuti",
+        )
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_bin_action(self._action)

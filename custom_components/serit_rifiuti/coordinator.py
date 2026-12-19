@@ -14,7 +14,19 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .catalog import CALENDARI_URL, parse_catalog
+from .confirmation import (
+    DEFAULT_RESET_DAYS,
+    Records,
+    apply_cancel,
+    apply_in,
+    apply_out,
+    expire_records,
+    mark_reminder_sent,
+    relevant_state,
+    reminders_due,
+)
 from .const import DOMAIN, TYPE_MAP
+from .ics import build_ics, count_events, ics_filename
 from .parser import ZONA_UNICA, parse_pdf, year_from_url
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,6 +51,7 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         zona: str,
         pdf_url: str | None,
         store_key: str,
+        bin_reset_days: int = DEFAULT_RESET_DAYS,
     ) -> None:
         super().__init__(
             hass,
@@ -55,6 +68,14 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass, STORAGE_VERSION, f"{DOMAIN}.cache.{store_key}"
         )
         self._cache: dict[str, Any] | None = None
+        self.entry_id = store_key
+        # Conferma bidone fuori/rientrato: Store separato dalla cache
+        # calendario, cosi' un refresh del PDF non la azzera mai.
+        self.bin_reset_days = max(0, int(bin_reset_days))
+        self._bin_store: Store = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.bidone.{store_key}"
+        )
+        self.bin_records: Records = {}
 
     @property
     def device_name(self) -> str:
@@ -69,6 +90,15 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._cache = stored
             self.source_url = stored.get("source_url")
             self.data = stored
+        bin_stored = await self._bin_store.async_load()
+        if isinstance(bin_stored, dict):
+            records = bin_stored.get("records")
+            if isinstance(records, dict):
+                self.bin_records, changed = expire_records(
+                    records, dt_util.now().date(), self.bin_reset_days
+                )
+                if changed:
+                    await self._async_save_bin_records()
 
     async def _async_discover_pdf_url(self) -> str:
         """Trova il link al PDF del calendario scelto sulla pagina Serit."""
@@ -168,3 +198,136 @@ class SeritRifiutiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if types:
                 return date, types
         return None
+
+
+    # -- raccolte in finestra / export ICS -----------------------------
+
+    def collections_between(
+        self, start: datetime.date, end: datetime.date
+    ) -> dict[datetime.date, list[str]]:
+        """Raccolte (solo giorni con ritiro) tra start ed end inclusi."""
+        result: dict[datetime.date, list[str]] = {}
+        date = start
+        while date <= end:
+            types = self.collections_on(date)
+            if types:
+                result[date] = types
+            date += datetime.timedelta(days=1)
+        return result
+
+    @property
+    def ics_path(self) -> str:
+        """Percorso dell'endpoint ICS autenticato per questa entry."""
+        return f"/api/{DOMAIN}/{self.entry_id}/calendario.ics"
+
+    def ics_export(
+        self,
+        timezone_name: str | None,
+        past_days: int = 30,
+        future_days: int = 400,
+    ) -> tuple[str, str, int]:
+        """(testo ICS, nome file, numero eventi) generato dai dati correnti.
+
+        Generato al volo a ogni richiesta: nessun file in www (sarebbe
+        pubblico) e nessun dato stantio; UID stabili, niente duplicati
+        a ogni riesportazione/abbonamento.
+        """
+        today = dt_util.now().date()
+        collections = self.collections_between(
+            today - datetime.timedelta(days=past_days),
+            today + datetime.timedelta(days=future_days),
+        )
+        text = build_ics(
+            collections,
+            calendar_name=self.device_name,
+            place=self.device_name.removeprefix("Raccolta rifiuti "),
+            timezone_name=timezone_name,
+            dtstamp=dt_util.utcnow(),
+            uid_scope=self.entry_id,
+        )
+        return text, ics_filename(self.device_name), count_events(text)
+
+    # -- conferma bidone fuori/rientrato -------------------------------
+
+    def _bin_collections(self) -> dict[datetime.date, list[str]]:
+        today = dt_util.now().date()
+        return self.collections_between(
+            today - datetime.timedelta(days=self.bin_reset_days + 2),
+            today + datetime.timedelta(days=370),
+        )
+
+    def bin_state(self) -> dict[str, Any]:
+        """Stato corrente del bidone (vedi confirmation.relevant_state)."""
+        return relevant_state(
+            self.bin_records,
+            self._bin_collections(),
+            dt_util.now().date(),
+            self.bin_reset_days,
+        )
+
+    async def _async_save_bin_records(self) -> None:
+        await self._bin_store.async_save({"records": self.bin_records})
+
+    async def async_bin_action(self, action: str) -> datetime.date | None:
+        """Applica segna fuori/rientrato/annulla e persiste subito."""
+        today = dt_util.now().date()
+        collections = self._bin_collections()
+        now_iso = dt_util.now().isoformat(timespec="seconds")
+        if action == "fuori":
+            records, date = apply_out(
+                self.bin_records, collections, today, now_iso
+            )
+        elif action == "rientrato":
+            records, date = apply_in(
+                self.bin_records, collections, today, now_iso
+            )
+        elif action == "annulla":
+            records, date = apply_cancel(
+                self.bin_records, collections, today, self.bin_reset_days
+            )
+        else:
+            raise ValueError(f"Azione bidone sconosciuta: {action}")
+        if date is not None:
+            self.bin_records = records
+            await self._async_save_bin_records()
+            self.async_update_listeners()
+        return date
+
+    async def async_expire_bin_records(self) -> bool:
+        """Reset automatico a raccolta conclusa; True se cambiato."""
+        records, changed = expire_records(
+            self.bin_records, dt_util.now().date(), self.bin_reset_days
+        )
+        if changed:
+            self.bin_records = records
+            await self._async_save_bin_records()
+            self.async_update_listeners()
+        return changed
+
+    def bin_reminders_due(
+        self,
+        now: datetime.datetime,
+        *,
+        out_enabled: bool,
+        out_time: datetime.time,
+        in_enabled: bool,
+        in_time: datetime.time,
+    ) -> list[dict[str, Any]]:
+        return reminders_due(
+            self.bin_records,
+            self._bin_collections(),
+            now,
+            out_enabled=out_enabled,
+            out_time=out_time,
+            in_enabled=in_enabled,
+            in_time=in_time,
+            reset_days=self.bin_reset_days,
+        )
+
+    async def async_mark_bin_reminder_sent(
+        self, tipo: str, date: datetime.date
+    ) -> None:
+        self.bin_records = mark_reminder_sent(
+            self.bin_records, tipo, date, dt_util.now().date()
+        )
+        await self._async_save_bin_records()

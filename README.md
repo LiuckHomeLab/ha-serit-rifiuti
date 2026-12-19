@@ -28,6 +28,9 @@ schema settimanale approssimato.
 | `sensor.prossima_raccolta_rifiuti` | Data della prossima raccolta (da domani in poi), con attributi `rifiuti` e `giorni` |
 | `calendar.raccolta_rifiuti` | Un evento giornaliero per ogni giorno di raccolta: titolo con i tipi (es. *Plastica + Carta*), descrizione con tipi da portare fuori e comune/zona |
 | `button.rifiuti_invia_notifica` | Invia subito la notifica per domani (prova) |
+| `sensor.bidone_raccolta` | Conferma bidone: `da_confermare` / `fuori` / `rientrato` / `nessuna_raccolta`, con attributi data, tipi, azione richiesta e orari di conferma |
+| `binary_sensor.bidone_fuori` | Acceso quando il bidone della raccolta corrente è confermato fuori |
+| `button.bidone_segna_fuori` / `button.bidone_segna_rientrato` / `button.bidone_annulla_conferma` | Segnano il bidone fuori, rientrato, o annullano la conferma |
 
 I tipi di rifiuto sono esposti in minuscolo: `secco`, `umido`, `carta`,
 `plastica` (plastica e lattine sono un'unica raccolta), `verde`, `vetro`.
@@ -83,6 +86,57 @@ riselezionare calendario e zona) puoi attivare la notifica serale:
 
 Il messaggio è del tipo *"Stasera porta fuori: 🗑️ Secco 🍌 Umido"*.
 Con il pulsante `button.rifiuti_invia_notifica` puoi provarla subito.
+
+### Conferma bidone fuori / rientrato
+
+Lo stato del bidone è tenuto per raccolta e sopravvive ai riavvii:
+la sera prima (o la mattina del ritiro) è `da_confermare`, con
+`button.bidone_segna_fuori` (o il servizio
+`serit_rifiuti.segna_bidone_fuori`) diventa `fuori`, dopo il ritiro
+`button.bidone_segna_rientrato` lo chiude come `rientrato`.
+`button.bidone_annulla_conferma` annulla una conferma sbagliata.
+
+- **Reset automatico**: una raccolta mai confermata si azzera il
+  giorno dopo; un bidone fuori mai rientrato resta da rientrare per
+  i giorni di grazia configurati (predefinito 2), poi si azzera da
+  solo senza bloccare i cicli successivi.
+- **Promemoria opzionali** da **Configura → Conferma bidone**:
+  avviso la sera prima se il bidone non risulta fuori entro l'orario
+  scelto (proposto 21:30, con recupero una volta la mattina del
+  ritiro se Home Assistant era spento) e avviso il giorno del ritiro
+  se non risulta rientrato entro l'orario scelto (proposto 19:00,
+  ripetuto una volta al giorno finché resta fuori). Disattivati e
+  **senza destinatari di default**: vanno attivati e i destinatari
+  `notify.*` scelti esplicitamente.
+- In plancia i tre pulsanti si possono mettere in una card entità
+  standard accanto alla card Serit Rifiuti (la card inclusa è
+  invariata).
+
+### Export calendario ICS
+
+Il calendario delle raccolte si può esportare in formato ICS
+(eventi giornalieri con tipi di rifiuto, comune e zona; UID stabili,
+quindi riesportando non si creano duplicati):
+
+- **Download autenticato**: apri da browser con login Home Assistant
+  `/api/serit_rifiuti/<entry_id>/calendario.ics` — il percorso esatto
+  è nell'attributo `url_export_ics` di `calendar.raccolta_rifiuti`.
+  Con una sola configurazione funziona anche
+  `/api/serit_rifiuti/calendario.ics`. Parametri opzionali:
+  `?giorni_passati=30&giorni_futuri=400`.
+- **Servizio** `serit_rifiuti.esporta_calendario_ics`: restituisce
+  nome file, numero eventi, URL e testo ICS come risposta, per
+  automazioni e script.
+
+Il file è generato al volo dai dati correnti e **non** viene scritto
+in `www/` (sarebbe pubblico senza login): per questo i calendari
+esterni che accettano solo URL pubblici senza credenziali non
+possono abbonarsi direttamente — si scarica l'ICS e lo si importa,
+oppure lo si rigenera con il servizio. Gli eventi sono giornalieri
+(`VALUE=DATE`, fine il giorno dopo esclusa), quindi non si spostano
+con fuso orario e ora legale; il fuso di Home Assistant è dichiarato
+nel file (`X-WR-TIMEZONE`) con suggerimento di aggiornamento ogni
+12 ore per i client in abbonamento.
 
 ## Come funziona
 
@@ -143,5 +197,9 @@ automation:
   layout cambia, serve un aggiornamento dell'integrazione: la
   validazione interna lo rileva e lo segnala.
 - La raccolta ingombranti su prenotazione non è inclusa.
+- L'export ICS richiede l'autenticazione Home Assistant: niente
+  abbonamento diretto da calendari esterni con soli URL pubblici
+  (vedi sopra). Gli eventi ICS non hanno un promemoria incorporato:
+  per gli avvisi usa la notifica serale e i promemoria bidone.
 - Progetto non ufficiale, non affiliato a Serit o ai comuni serviti.
   In caso di dubbio fa fede il calendario cartaceo/PDF ufficiale.

@@ -86,6 +86,20 @@ def effective_option(options: dict, data: dict, key: str, default: Any) -> Any:
     return default
 
 
+def preserved_options(
+    current: dict, defaults: dict, keys: tuple[str, ...]
+) -> dict:
+    """Opzioni da conservare salvando una sola sezione del form.
+
+    Chiavi presenti in `current` restano come sono, anche svuotate
+    (es. destinatari [] o pdf_url ''); le assenti prendono il default.
+    """
+    return {
+        key: current[key] if key in current else defaults.get(key)
+        for key in keys
+    }
+
+
 def preserved_calendar_options(current: dict, defaults: dict) -> dict:
     """Opzioni calendario da conservare cambiando solo la notifica.
 
